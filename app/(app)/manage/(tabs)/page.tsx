@@ -1,21 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import {
-  ManageWelcome,
-  ManageWelcomeSkeleton,
-} from "@/components/manage/manage-welcome";
+import { OverviewContent, OverviewSkeleton } from "@/components/manage/overview-content";
 
 export const metadata: Metadata = {
   title: "Manage | ShelfWatch",
 };
 
-// Placeholder manager home. The dashboard comes later.
-export default function ManagePage() {
+export default function ManagePage({ searchParams }: PageProps<"/manage">) {
   return (
-    // Guarded by `requireManager()`; reads cookies, so it sits behind Suspense (cacheComponents).
-    <Suspense fallback={<ManageWelcomeSkeleton />}>
-      <ManageWelcome />
+    // Guarded by `requireManager()`; reads cookies and the time, so it sits behind Suspense (cacheComponents).
+    <Suspense fallback={<OverviewSkeleton />}>
+      <OverviewContent searchParams={searchParams} />
     </Suspense>
   );
 }

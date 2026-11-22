@@ -42,7 +42,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 ## Scope
 
 - Core loop (scan, set pull date, today's list) plus auth as described in `docs/auth-flow.md`.
-- No notifications or analytics until Ranok says so.
+- No notifications until Ranok says so. Stats live only on the manager Overview (`/manage`); no tracking or third-party analytics.
 - Never create or change the Prisma schema (`prisma/schema.prisma`); Ranok owns it.
 
 ## Folder layout
@@ -53,7 +53,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - `lib/`: all database and business logic, as plain functions.
   - `db.ts` (the single Prisma client; don't create another) and `utils.ts` (shadcn `cn`) stay at the root.
   - `core/`: action plumbing and app-wide server helpers (`action-result`, `safe-action`, `errors`, `app-url`).
-  - `auth/`: auth, sessions, devices and secrets. `store/`: store management (members, invites, QR). `format/`: pure display helpers, safe on client and server. `barcode/`: GTIN parsing (pure). `products/`: products and third-party lookup providers. `pulls/`: pull items and date math (`pull-dates.ts` is pure). `validations/`: Zod schemas, named `<feature>.validation.ts`.
+  - `auth/`: auth, sessions, devices and secrets. `store/`: store management (members, invites, QR). `format/`: pure display helpers, safe on client and server. `barcode/`: GTIN parsing (pure). `products/`: products and third-party lookup providers. `pulls/`: pull items and date math (`pull-dates.ts` is pure). `overview/`: manager Overview stats. `validations/`: Zod schemas, named `<feature>.validation.ts`.
   - A new feature gets its own folder (for example `lib/pulls/pull-items.ts`).
   - Import with the full path (`@/lib/auth/session`). No barrel `index.ts` files.
 

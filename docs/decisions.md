@@ -103,6 +103,12 @@ Current architecture decisions and why they were made. When a decision changes, 
 - 2026-11-22: Signed-in pages refresh when the app becomes visible after at least 5 seconds hidden (`RefreshOnVisible` in `app/(app)/layout.tsx`), so a phone that slept, including across midnight, shows today's list and an ended session goes to `/unlock`.
 - 2026-11-22: Saving a pull item locks its `StoreProduct` row (`FOR UPDATE`) before the duplicate check, so two phones can't save the same dates twice. No database constraint backs it.
 
+## Manager overview
+
+- 2026-11-22: `/manage` is a dashboard (Ranok approved stats there): tiles for overdue, due today, join requests and product fixes; today's progress; the next 7 days; the last 7 or 30 days (`?range=30`) with totals, a daily chart, a team list and the most pulled products; and product gaps. The guard runs once, then each section streams in its own `Suspense`.
+- 2026-11-22: Pulled and skipped counts come from `PullEvent`, keeping only the latest PULLED or SKIPPED event of items whose current status matches it. An undone action drops out, a redo counts once, and skips (which have no `pulledAt`) still have a time and a person. "On time" means the store day of that event is on or before the item's `pullDate`. Days are store-local (`todayIn`).
+- 2026-11-22: Charts are server-rendered `div` bars in theme tokens (`bg-primary`, with `bg-primary/40` for skipped) with a `title` tooltip and an `sr-only` table. No chart library and no client JS. No caching, so numbers are live after a pull.
+
 ## Not built yet
 
 - Restore a removed member, reset PIN, promote.

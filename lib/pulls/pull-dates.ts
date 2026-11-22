@@ -1,4 +1,4 @@
-import { addYears, format, isValid, parse, subMonths, subWeeks } from "date-fns";
+import { addDays as addDateDays, addYears, format, isValid, parse, subMonths, subWeeks } from "date-fns";
 
 // Pure date helpers, safe on the client and the server. Every date is a plain
 // calendar day as "YYYY-MM-DD", so string comparison orders them correctly.
@@ -37,6 +37,11 @@ export function todayIn(timezone: string, now: Date = new Date()): string {
     month: "2-digit",
     day: "2-digit",
   }).format(now);
+}
+
+export function addDays(day: string, amount: number): string {
+  const date = parseDay(day);
+  return date ? toDay(addDateDays(date, amount)) : day;
 }
 
 export function latestAllowedDay(today: string): string {
