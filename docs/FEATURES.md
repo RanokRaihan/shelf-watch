@@ -35,7 +35,6 @@ A quick snapshot as of 2026-11-17. For how things work, see `docs/auth-flow.md` 
 
 - Reset PIN (planned): without it, a colleague who forgets their PIN is locked out for good.
 - Password reset by email (planned): a manager who forgets their password loses all manager access.
-- Rate limiting (planned): the join form is open to spam until this exists.
 
 ### Should Have
 

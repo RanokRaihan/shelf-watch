@@ -5,7 +5,9 @@ import { connection } from "next/server";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { SESSION_TTL_MS } from "@/lib/auth/auth-config";
 import { db } from "@/lib/db";
+import { getClientIp } from "@/lib/core/client-ip";
 import { AppError } from "@/lib/core/errors";
+import { assertRateLimit, MAX_PENDING_MEMBERS, RATE_LIMITS } from "@/lib/core/rate-limit";
 import { recordFailedPin } from "@/lib/auth/lockout";
 import { hashSecret, verifySecret } from "@/lib/auth/passwords";
 import { assertGuest, setAuthCookies, setDeviceCookie } from "@/lib/auth/session";
@@ -23,6 +25,9 @@ import {
 
 export type JoinStore = { name: string };
 export type JoinedColleague = { storeName: string };
+
+const TOO_MANY_PENDING =
+  "This store has too many join requests waiting. Ask your manager to approve them first.";
 
 const INVALID_LINK =
   "This join link doesn't work anymore. Ask your manager for the store's current QR code.";
@@ -66,6 +71,8 @@ export async function getJoinStore(token: string): Promise<JoinStore | null> {
  */
 export async function joinStore(values: JoinValues): Promise<JoinedColleague> {
   await assertGuest();
+  await assertRateLimit(`join:ip:${await getClientIp()}`, RATE_LIMITS.joinIp);
+  await assertRateLimit(`join:token:${values.token}`, RATE_LIMITS.joinToken);
 
   const pinHash = await hashSecret(values.pin);
   const deviceToken = newToken();
@@ -75,6 +82,9 @@ export async function joinStore(values: JoinValues): Promise<JoinedColleague> {
     // was typing is refused.
     const invite = await findActiveInvite(tx, values.token);
     if (!invite) throw new AppError("NOT_FOUND", INVALID_LINK);
+
+    const pending = await tx.user.count({ where: { storeId: invite.storeId, status: "PENDING" } });
+    if (pending >= MAX_PENDING_MEMBERS) throw new AppError("RATE_LIMITED", TOO_MANY_PENDING);
 
     const user = await tx.user.create({
       data: {
@@ -128,6 +138,7 @@ function getDummyPinHash() {
  */
 export async function rejoinStore(values: RejoinValues): Promise<void> {
   await assertGuest();
+  await assertRateLimit(`rejoin:ip:${await getClientIp()}`, RATE_LIMITS.rejoinIp);
 
   const invite = await findActiveInvite(db, values.token);
   if (!invite) throw new AppError("NOT_FOUND", INVALID_LINK);

@@ -2,7 +2,9 @@ import "server-only";
 
 import { MANAGER_TTL_MS, SESSION_TTL_MS } from "@/lib/auth/auth-config";
 import { db } from "@/lib/db";
+import { getClientIp } from "@/lib/core/client-ip";
 import { AppError } from "@/lib/core/errors";
+import { assertRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
 import { afterFailedAttempt } from "@/lib/auth/lockout";
 import { hashSecret, verifySecret } from "@/lib/auth/passwords";
 import { assertGuest, setAuthCookies } from "@/lib/auth/session";
@@ -24,6 +26,7 @@ export async function signInWithPassword({
   password,
 }: SignInValues): Promise<void> {
   await assertGuest();
+  await assertRateLimit(`sign-in:ip:${await getClientIp()}`, RATE_LIMITS.signInIp);
 
   const user = await db.user.findUnique({
     where: identifier.includes("@") ? { email: identifier } : { username: identifier },

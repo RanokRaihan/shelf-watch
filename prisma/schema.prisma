@@ -196,6 +196,15 @@ model PullEvent {
   @@index([pullItemId])
 }
 
+model RateLimit {
+  key         String
+  windowStart DateTime
+  count       Int      @default(1)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+}
+
 enum Role {
   MANAGER
   MODERATOR

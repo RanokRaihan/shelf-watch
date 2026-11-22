@@ -108,6 +108,7 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 
 ### Auth
 
+- `getClientIp()` trusts the first `x-forwarded-for` entry. Behind a proxy that appends to the header instead of overwriting it, a client can fake its IP and dodge the rate limits.
 - Only sha256 hashes of device and session tokens are stored; `Session.id` is the hash, so never send session ids to the client. Join link tokens are the exception: stored plain, since they're printed on the wall.
 - Auth cookies set `secure` only in production, so phones can test over LAN http.
 - The read helpers in `lib/auth/session.ts` never set cookies, so they work in Server Components. `setAuthCookies()`, `setDeviceCookie()` and `endSession()` work only in server actions and route handlers.

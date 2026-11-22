@@ -97,10 +97,10 @@ Current architecture decisions and why they were made. When a decision changes, 
 - 2026-11-04: `PullEvent` is the record of who changed a pull item; `PullItem` has no `updatedBy`. `PullItem.product` is required, so an unknown code still gets a `Product` row (`lookupStatus: NOT_FOUND`).
 - 2026-11-13: Products are keyed by `gtin` (14 digits, zero-padded), so the UPC-A, EAN-13 and expanded UPC-E of one item share a row and one API lookup. `barcodeFormat` + `barcodeValue` keep the exact scanned barcode for reprinting. `Product` is shared by all stores and holds only provider data, written by the server; a store's own name, SKU, location and `leadDays` (overrides `Store.defaultLeadDays`) live on `StoreProduct`. A product already in our database is never looked up again, whatever its `lookupStatus`.
 - 2026-11-07: `User.username` is unique across all stores.
+- 2026-11-21: Rate limits are fixed-window counters in Postgres (`RateLimit`, one row per key and window, incremented with an atomic upsert), so they hold across restarts and instances. Limits are in `RATE_LIMITS` (`lib/core/rate-limit.ts`): register, join (per IP and per join token), rejoin and sign-in per IP, lookup per store, and one shared cap on provider calls that turns into a failed lookup (manual entry) instead of an error. Join also refuses new requests while a store has `MAX_PENDING_MEMBERS` pending. The client IP is the first `x-forwarded-for` entry (`getClientIp()`), so production must sit behind a proxy that overwrites that header. Old windows are deleted now and then during a hit, so no cron is needed.
 
 ## Not built yet
 
 - Restore a removed member, reset PIN, promote, per-device revoke, ending a single session.
 - Password reset by email (auth-flow 4.8), so `/sign-in` has no "Forgot password?" link.
-- Rate limiting. Join is open to spam until it's added.
 - A PWA manifest. When added, set `start_url` to `/pulls`.

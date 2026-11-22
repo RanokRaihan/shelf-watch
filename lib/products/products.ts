@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@/app/generated/prisma/client";
 import type { ParsedBarcode } from "@/lib/barcode/gtin";
+import { assertRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
 import { db } from "@/lib/db";
 import {
   lookUpExternalProduct,
@@ -140,6 +141,7 @@ export async function lookUpStoreProduct(
   barcode: ParsedBarcode,
 ): Promise<StoreProductLookup> {
   const { gtin } = barcode;
+  await assertRateLimit(`lookup:store:${store.storeId}`, RATE_LIMITS.lookupStore);
   let product = await db.product.findUnique({ where: { gtin }, select: productSelect });
   if (!product) {
     const lookup = await lookUpExternalProduct(gtin);
