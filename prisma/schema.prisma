@@ -25,6 +25,7 @@ model Store {
   pullItems       PullItem[]
 
   storeProducts StoreProduct[]
+  editRequests  ProductEditRequest[]
 }
 
 model User {
@@ -51,6 +52,8 @@ model User {
   createdPullItems       PullItem[]    @relation("PullItemCreatedBy")
   pullEvents             PullEvent[]
   sessions               Session[]
+  editRequests           ProductEditRequest[] @relation("EditRequestRequestedBy")
+  resolvedEditRequests   ProductEditRequest[] @relation("EditRequestResolvedBy")
 }
 
 model StoreInvite {
@@ -117,6 +120,7 @@ model Product {
   updatedAt     DateTime       @updatedAt
   pullItems     PullItem[]
   storeProducts StoreProduct[]
+  editRequests  ProductEditRequest[]
 }
 
 model StoreProduct {
@@ -138,6 +142,26 @@ model StoreProduct {
 
   @@unique([storeId, gtin])
   @@index([storeId, aisle])
+}
+
+// A colleague's suggested fix to their store's product details; a manager approves or dismisses it.
+model ProductEditRequest {
+  id            String            @id @default(cuid())
+  storeId       String
+  store         Store             @relation(fields: [storeId], references: [id])
+  gtin          String
+  product       Product           @relation(fields: [gtin], references: [gtin])
+  requestedById String
+  requestedBy   User              @relation("EditRequestRequestedBy", fields: [requestedById], references: [id])
+  proposedName  String?
+  note          String?
+  status        EditRequestStatus @default(PENDING)
+  resolvedById  String?
+  resolvedBy    User?             @relation("EditRequestResolvedBy", fields: [resolvedById], references: [id])
+  resolvedAt    DateTime?
+  createdAt     DateTime          @default(now())
+
+  @@index([storeId, status])
 }
 
 model PullItem {
@@ -195,6 +219,12 @@ enum PullAction {
   EDITED
   PULLED
   SKIPPED
+}
+
+enum EditRequestStatus {
+  PENDING
+  APPROVED
+  DISMISSED
 }
 
 enum BarcodeFormat {

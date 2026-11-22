@@ -1,8 +1,7 @@
 import type { BarcodeLookupResult } from "@/actions/scan.action";
 import type { ParsedBarcode } from "@/lib/barcode/gtin";
-import type { StoreProductDetails } from "@/lib/products/products";
+import type { ProductPrefill, StoreProductDetails } from "@/lib/products/products";
 import type { PendingPullItem } from "@/lib/pulls/pull-items";
-import type { CreateProductValues } from "@/lib/validations/scan.validation";
 
 export type ScanStep =
   | "scanning"
@@ -13,11 +12,6 @@ export type ScanStep =
   | "product-form"
   | "already-tracked"
   | "date-form";
-
-export type ProductPrefill = Pick<
-  CreateProductValues,
-  "lookupStatus" | "source" | "name" | "brand" | "size" | "imageUrl"
->;
 
 export type ScanFlowState = {
   step: ScanStep;
@@ -58,7 +52,8 @@ export const initialScanFlowState: ScanFlowState = {
   pendingItems: [],
 };
 
-export const EMPTY_PREFILL: Omit<ProductPrefill, "lookupStatus" | "source"> = {
+const MANUAL_PREFILL: ProductPrefill = {
+  origin: "manual",
   name: "",
   brand: "",
   size: "",
@@ -102,7 +97,7 @@ export function scanFlowReducer(state: ScanFlowState, action: ScanFlowAction): S
       return replace({ ...state, lookupError: action.message }, "lookup-failed");
     case "ENTER_MANUALLY":
       return replace(
-        { ...state, prefill: { ...EMPTY_PREFILL, lookupStatus: "FAILED", source: null } },
+        { ...state, prefill: MANUAL_PREFILL },
         "product-form",
       );
     case "PRODUCT_SAVED":

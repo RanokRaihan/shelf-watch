@@ -6,13 +6,12 @@ import { Info } from "lucide-react";
 import { createProductAction } from "@/actions/scan.action";
 import { TextField } from "@/components/form/text-field";
 import { ProductImagePreview } from "@/components/scan/product-image-preview";
-import type { ProductPrefill } from "@/components/scan/scan-flow-reducer";
 import { SCREEN_BUTTON_CLASS, ScanScreen } from "@/components/scan/scan-screen";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldTitle } from "@/components/ui/field";
 import type { ParsedBarcode } from "@/lib/barcode/gtin";
 import { toFormErrors } from "@/lib/core/action-result";
-import type { StoreProductDetails } from "@/lib/products/products";
+import type { ProductPrefill, StoreProductDetails } from "@/lib/products/products";
 import {
   PRODUCT_BRAND_MAX,
   PRODUCT_NAME_MAX,
@@ -33,9 +32,11 @@ export function ProductForm({ barcode, prefill, onSaved, onRescan }: ProductForm
     name: prefill.name,
     brand: prefill.brand,
     size: prefill.size,
-    imageUrl: prefill.imageUrl,
   };
-  const fromDatabase = prefill.lookupStatus === "FOUND";
+  const fromDatabase = prefill.origin === "provider";
+  // Brand and size come from the product database; they can only be typed when nothing is saved yet.
+  const editableDetails = prefill.origin === "manual";
+  const readOnlyDetails = [prefill.brand, prefill.size].filter(Boolean).join(" · ");
 
   const form = useForm({
     defaultValues,
@@ -46,8 +47,6 @@ export function ProductForm({ barcode, prefill, onSaved, onRescan }: ProductForm
           ...value,
           barcode: barcode.barcodeValue,
           format: barcode.barcodeFormat,
-          lookupStatus: prefill.lookupStatus,
-          source: prefill.source,
         });
         if (!result.ok) return toFormErrors(result);
         onSaved(result.data);
@@ -68,7 +67,11 @@ export function ProductForm({ barcode, prefill, onSaved, onRescan }: ProductForm
       <ScanScreen
         title={fromDatabase ? "Check the product" : "New product"}
         description={
-          fromDatabase ? undefined : "We don't know this product yet. Add its details."
+          fromDatabase
+            ? undefined
+            : editableDetails
+              ? "We couldn't check the product database. Add its details."
+              : "We don't know this product yet. Add its name."
         }
         actions={
           <>
@@ -102,7 +105,7 @@ export function ProductForm({ barcode, prefill, onSaved, onRescan }: ProductForm
         {fromDatabase && (
           <p className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-base">
             <Info className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            Check these details before saving.
+            Check the name before saving. A change applies only to your store.
           </p>
         )}
         <form.Field name="name">
@@ -116,37 +119,42 @@ export function ProductForm({ barcode, prefill, onSaved, onRescan }: ProductForm
             />
           )}
         </form.Field>
-        <form.Field name="brand">
-          {(field) => (
-            <TextField
-              field={field}
-              label="Brand (optional)"
-              maxLength={PRODUCT_BRAND_MAX}
-              autoComplete="off"
-            />
-          )}
-        </form.Field>
-        <form.Field name="size">
-          {(field) => (
-            <TextField
-              field={field}
-              label="Size (optional)"
-              placeholder="12 fl oz"
-              maxLength={PRODUCT_SIZE_MAX}
-              autoComplete="off"
-            />
-          )}
-        </form.Field>
-        <form.Field name="imageUrl">
-          {(field) =>
-            field.state.value ? (
-              <Field>
-                <FieldTitle>Image (optional)</FieldTitle>
-                <ProductImagePreview src={field.state.value} onRemove={() => field.handleChange("")} />
-              </Field>
-            ) : null
-          }
-        </form.Field>
+        {editableDetails ? (
+          <>
+            <form.Field name="brand">
+              {(field) => (
+                <TextField
+                  field={field}
+                  label="Brand (optional)"
+                  maxLength={PRODUCT_BRAND_MAX}
+                  autoComplete="off"
+                />
+              )}
+            </form.Field>
+            <form.Field name="size">
+              {(field) => (
+                <TextField
+                  field={field}
+                  label="Size (optional)"
+                  placeholder="12 fl oz"
+                  maxLength={PRODUCT_SIZE_MAX}
+                  autoComplete="off"
+                />
+              )}
+            </form.Field>
+          </>
+        ) : readOnlyDetails ? (
+          <Field>
+            <FieldTitle>Brand and size</FieldTitle>
+            <p className="text-base break-words">{readOnlyDetails}</p>
+          </Field>
+        ) : null}
+        {prefill.imageUrl ? (
+          <Field>
+            <FieldTitle>Image</FieldTitle>
+            <ProductImagePreview src={prefill.imageUrl} />
+          </Field>
+        ) : null}
       </ScanScreen>
     </form>
   );

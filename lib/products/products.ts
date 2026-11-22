@@ -1,8 +1,12 @@
 import "server-only";
 
-import type { LookupStatus, Prisma, ProductSource } from "@/app/generated/prisma/client";
+import type { Prisma } from "@/app/generated/prisma/client";
 import type { ParsedBarcode } from "@/lib/barcode/gtin";
 import { db } from "@/lib/db";
+import {
+  lookUpExternalProduct,
+  type ExternalLookup,
+} from "@/lib/products/lookup/lookup-external-product";
 
 export type ScanStore = { storeId: string; defaultLeadDays: number };
 
@@ -18,15 +22,34 @@ export type StoreProductDetails = {
   leadDays: number;
 };
 
-export type NewProduct = {
-  barcode: ParsedBarcode;
+// provider: a product database knows it. unknown: we have the barcode but no name.
+// manual: the lookup failed, so nothing is saved yet and brand and size can be typed.
+export type ProductOrigin = "provider" | "unknown" | "manual";
+
+export type ProductPrefill = {
+  origin: ProductOrigin;
   name: string;
   brand: string;
   size: string;
   imageUrl: string;
-  lookupStatus: LookupStatus;
-  source: ProductSource | null;
 };
+
+export type StoreProductLookup =
+  | { kind: "known"; product: StoreProductDetails }
+  | { kind: "needs-details"; prefill: ProductPrefill }
+  | { kind: "lookup-failed" };
+
+export type StoreProductInput = { name: string; brand: string; size: string };
+
+const productSelect = {
+  name: true,
+  brand: true,
+  size: true,
+  imageUrl: true,
+  lookupStatus: true,
+} as const;
+
+type ProductRow = Prisma.ProductGetPayload<{ select: typeof productSelect }>;
 
 const storeProductInclude = {
   product: { select: { name: true, brand: true, size: true, imageUrl: true } },
@@ -43,6 +66,24 @@ export function productDisplayName(storeName: string | null, sharedName: string 
   return storeName ?? sharedName ?? "Unnamed product";
 }
 
+// Saved on the store only when it differs, so a provider fix still shows.
+export function storeNameFor(typed: string, sharedName: string | null): string | null {
+  return typed === sharedName ? null : typed;
+}
+
+// Pending items keep the name they were saved with, so a rename has to reach them too.
+export function renamePendingPullItems(
+  tx: Prisma.TransactionClient,
+  storeId: string,
+  gtin: string,
+  productName: string,
+) {
+  return tx.pullItem.updateMany({
+    where: { storeId, gtin, status: "PENDING" },
+    data: { productName },
+  });
+}
+
 function toDetails(row: StoreProductRow, defaultLeadDays: number): StoreProductDetails {
   return {
     gtin: row.gtin,
@@ -57,51 +98,113 @@ function toDetails(row: StoreProductRow, defaultLeadDays: number): StoreProductD
   };
 }
 
-function upsertStoreProduct(client: Prisma.TransactionClient, storeId: string, gtin: string) {
-  const now = new Date();
-  return client.storeProduct.upsert({
+function touchStoreProduct(client: Prisma.TransactionClient, storeId: string, gtin: string) {
+  return client.storeProduct.update({
     where: { storeId_gtin: { storeId, gtin } },
-    create: { storeId, gtin, lastScannedAt: now },
-    update: { lastScannedAt: now },
+    data: { lastScannedAt: new Date() },
     include: storeProductInclude,
   });
 }
 
-/** The product as this store sees it, or null when no store has saved it yet. Links it to the store. */
-export async function findStoreProduct(
-  store: ScanStore,
-  gtin: string,
-): Promise<StoreProductDetails | null> {
-  const product = await db.product.findUnique({ where: { gtin }, select: { gtin: true } });
-  if (!product) return null;
-  const row = await upsertStoreProduct(db, store.storeId, gtin);
-  return toDetails(row, store.defaultLeadDays);
+// Only provider data goes into the shared row. A failed lookup saves nothing, so it can be retried.
+async function saveLookedUpProduct(
+  barcode: ParsedBarcode,
+  lookup: Exclude<ExternalLookup, { kind: "failed" }>,
+): Promise<ProductRow> {
+  const found = lookup.kind === "found" ? lookup.product : null;
+  return db.product.upsert({
+    where: { gtin: barcode.gtin },
+    update: {},
+    create: {
+      gtin: barcode.gtin,
+      barcodeFormat: barcode.barcodeFormat,
+      barcodeValue: barcode.barcodeValue,
+      name: found ? emptyToNull(found.name) : null,
+      brand: found ? emptyToNull(found.brand) : null,
+      size: found ? emptyToNull(found.size) : null,
+      imageUrl: found ? emptyToNull(found.imageUrl) : null,
+      lookupStatus: lookup.kind === "found" ? "FOUND" : "NOT_FOUND",
+      source: lookup.kind === "found" ? lookup.source : null,
+      lookedUpAt: new Date(),
+    },
+    select: productSelect,
+  });
 }
 
-// Create-only: if another user saved this GTIN first, their row stays as it is.
-export async function createProduct(
+/**
+ * Our database first, then the providers. Known means this store has saved the product
+ * and it has a name; anything else needs the product form.
+ */
+export async function lookUpStoreProduct(
   store: ScanStore,
-  product: NewProduct,
+  barcode: ParsedBarcode,
+): Promise<StoreProductLookup> {
+  const { gtin } = barcode;
+  let product = await db.product.findUnique({ where: { gtin }, select: productSelect });
+  if (!product) {
+    const lookup = await lookUpExternalProduct(gtin);
+    if (lookup.kind === "failed") return { kind: "lookup-failed" };
+    product = await saveLookedUpProduct(barcode, lookup);
+  }
+
+  const storeProduct = await db.storeProduct.findUnique({
+    where: { storeId_gtin: { storeId: store.storeId, gtin } },
+    select: { name: true },
+  });
+  const name = storeProduct?.name ?? product.name;
+
+  if (storeProduct && name) {
+    const row = await touchStoreProduct(db, store.storeId, gtin);
+    return { kind: "known", product: toDetails(row, store.defaultLeadDays) };
+  }
+
+  return {
+    kind: "needs-details",
+    prefill: {
+      origin: product.lookupStatus === "FOUND" ? "provider" : "unknown",
+      name: name ?? "",
+      brand: product.brand ?? "",
+      size: product.size ?? "",
+      imageUrl: product.imageUrl ?? "",
+    },
+  };
+}
+
+/**
+ * Saves the product form for this store. The typed name goes on `StoreProduct`; the shared
+ * `Product` is never changed. Brand and size are used only when no `Product` exists yet
+ * (manual entry after a failed lookup).
+ */
+export async function saveStoreProduct(
+  store: ScanStore,
+  barcode: ParsedBarcode,
+  input: StoreProductInput,
 ): Promise<StoreProductDetails> {
-  const { barcode } = product;
+  const { gtin } = barcode;
   const row = await db.$transaction(async (tx) => {
-    await tx.product.upsert({
-      where: { gtin: barcode.gtin },
+    const product = await tx.product.upsert({
+      where: { gtin },
       update: {},
       create: {
-        gtin: barcode.gtin,
+        gtin,
         barcodeFormat: barcode.barcodeFormat,
         barcodeValue: barcode.barcodeValue,
-        name: product.name,
-        brand: emptyToNull(product.brand),
-        size: emptyToNull(product.size),
-        imageUrl: emptyToNull(product.imageUrl),
-        lookupStatus: product.lookupStatus,
-        source: product.source,
+        brand: emptyToNull(input.brand),
+        size: emptyToNull(input.size),
+        lookupStatus: "FAILED",
         lookedUpAt: new Date(),
       },
+      select: { name: true },
     });
-    return upsertStoreProduct(tx, store.storeId, barcode.gtin);
+    const name = storeNameFor(input.name, product.name);
+    const now = new Date();
+    await renamePendingPullItems(tx, store.storeId, gtin, input.name);
+    return tx.storeProduct.upsert({
+      where: { storeId_gtin: { storeId: store.storeId, gtin } },
+      create: { storeId: store.storeId, gtin, name, lastScannedAt: now },
+      update: { name, lastScannedAt: now },
+      include: storeProductInclude,
+    });
   });
   return toDetails(row, store.defaultLeadDays);
 }

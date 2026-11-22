@@ -7,12 +7,18 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { requireManagerLogin } from "@/lib/auth/session";
+import { managerNextPath } from "@/lib/validations/manager-login.validation";
 
 // Only a signed-in manager without current manager access gets here: no
 // session goes to /unlock, colleagues to /pulls, and a manager who already
-// has access to /manage. Render it inside Suspense (cacheComponents).
-export async function ManagerLoginContent() {
-  await requireManagerLogin();
+// has access to `next`. Render it inside Suspense (cacheComponents).
+export async function ManagerLoginContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const next = managerNextPath((await searchParams).next);
+  await requireManagerLogin(next);
 
   return (
     <Card className="mx-auto w-full max-w-md">
@@ -24,7 +30,7 @@ export async function ManagerLoginContent() {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        <ManagerLoginForm />
+        <ManagerLoginForm next={next} />
         {/* Email reset (auth-flow 4.8) isn't built yet. */}
         <p className="text-sm text-muted-foreground">
           Forgot your password? Password reset by email is coming soon.

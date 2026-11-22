@@ -155,23 +155,25 @@ export function hasManagerAccess(auth: AuthContext): boolean {
 /**
  * Guard for manager pages (docs/auth-flow.md 3, second helper). No session
  * goes to `/unlock`, the wrong role to `/pulls`, and a manager whose access
- * ran out to the password screen at `/manage/login`.
+ * ran out to the password screen at `/manage/login`, which returns to `next` afterwards.
  */
-export async function requireManager(): Promise<AuthContext> {
+export async function requireManager({ next }: { next?: string } = {}): Promise<AuthContext> {
   const auth = await requireSession();
   if (auth.user.role !== "MANAGER") redirect("/pulls");
-  if (!hasManagerAccess(auth)) redirect("/manage/login");
+  if (!hasManagerAccess(auth)) {
+    redirect(next ? `/manage/login?next=${encodeURIComponent(next)}` : "/manage/login");
+  }
   return auth;
 }
 
 /**
  * Guard for `/manage/login`: only a signed-in manager without current manager
- * access sees it. A manager who already has access goes to `/manage`.
+ * access sees it. A manager who already has access goes to `next` (a safe `/manage` path).
  */
-export async function requireManagerLogin(): Promise<AuthContext> {
+export async function requireManagerLogin(next = "/manage"): Promise<AuthContext> {
   const auth = await requireSession();
   if (auth.user.role !== "MANAGER") redirect("/pulls");
-  if (hasManagerAccess(auth)) redirect("/manage");
+  if (hasManagerAccess(auth)) redirect(next);
   return auth;
 }
 

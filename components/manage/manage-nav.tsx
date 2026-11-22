@@ -3,17 +3,21 @@ import { Suspense } from "react";
 import { APP_CONTAINER } from "@/components/layout/app-main";
 import { LockButton } from "@/components/manage/lock-button";
 import { ManageTabLinks, ManageTabs } from "@/components/manage/manage-tabs";
+import { countPendingEditRequests } from "@/lib/products/edit-requests";
 import { countPendingMembers } from "@/lib/store/members";
 import { getSession, hasManagerAccess } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 
-// Tabs with the pending join requests count on Members. Reads the session
+// Tabs with waiting counts on Members (join requests) and Requests (product fixes). Reads the session
 // without guarding (pages guard themselves); no count without manager access.
 async function ManageTabsWithBadges() {
   const auth = await getSession();
-  const pending =
-    auth && hasManagerAccess(auth) ? await countPendingMembers(auth.user.storeId) : 0;
-  return <ManageTabs badges={{ "/manage/members": pending }} />;
+  if (!auth || !hasManagerAccess(auth)) return <ManageTabs />;
+  const [members, requests] = await Promise.all([
+    countPendingMembers(auth.user.storeId),
+    countPendingEditRequests(auth.user.storeId),
+  ]);
+  return <ManageTabs badges={{ "/manage/members": members, "/manage/requests": requests }} />;
 }
 
 // Second bar under the top bar on manager pages: tabs on the left, Lock on

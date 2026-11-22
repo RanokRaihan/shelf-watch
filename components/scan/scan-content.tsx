@@ -3,7 +3,7 @@ import { requireSession } from "@/lib/auth/session";
 
 export async function ScanContent() {
   const { user } = await requireSession();
-  return <ScanFlow timezone={user.store.timezone} />;
+  return <ScanFlow timezone={user.store.timezone} canEdit={user.role === "MANAGER"} />;
 }
 
 export function ScanSkeleton() {

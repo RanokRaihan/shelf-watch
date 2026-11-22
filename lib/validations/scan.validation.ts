@@ -6,16 +6,12 @@ import {
   isValidGtin14,
   parseBarcode,
 } from "@/lib/barcode/gtin";
-import { isAllowedImageUrl } from "@/lib/products/image-hosts";
 import { isDay, latestAllowedDay } from "@/lib/pulls/pull-dates";
 
 export const PRODUCT_NAME_MAX = 100;
 export const PRODUCT_BRAND_MAX = 60;
 export const PRODUCT_SIZE_MAX = 30;
 export const LOCATION_PART_MAX = 20;
-
-export const LOOKUP_STATUSES = ["FOUND", "NOT_FOUND", "FAILED"] as const;
-export const PRODUCT_SOURCES = ["OPEN_FOOD_FACTS", "UPCITEMDB"] as const;
 
 // Spaces are dropped so "0 12345 67890 5", as printed under the bars, still works.
 const barcodeInputSchema = z.string().transform((value) => value.replace(/\s+/g, ""));
@@ -34,40 +30,34 @@ export const barcodeLookupSchema = z
 
 export type BarcodeLookupValues = z.input<typeof barcodeLookupSchema>;
 
-const optionalText = (label: string, max: number) =>
+export const optionalText = (label: string, max: number) =>
   z.string().trim().max(max, `${label} must be ${max} characters or fewer`);
 
+export const productNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter the product name")
+  .max(PRODUCT_NAME_MAX, `Name must be ${PRODUCT_NAME_MAX} characters or fewer`)
+  .refine((value) => !/^\d+$/.test(value), "The name can't be only numbers");
+
 export const productFieldsSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "Enter the product name")
-    .max(PRODUCT_NAME_MAX, `Name must be ${PRODUCT_NAME_MAX} characters or fewer`)
-    .refine((value) => !/^\d+$/.test(value), "The name can't be only numbers"),
+  name: productNameSchema,
   brand: optionalText("Brand", PRODUCT_BRAND_MAX),
   size: optionalText("Size", PRODUCT_SIZE_MAX),
-  imageUrl: z
-    .string()
-    .trim()
-    .refine((value) => value === "" || isAllowedImageUrl(value), "This image can't be used"),
 });
 
 export type ProductFieldsValues = z.input<typeof productFieldsSchema>;
 
+// No lookup status, source or image: the server decides those.
 export const createProductSchema = productFieldsSchema
   .extend({
     barcode: z.string(),
     format: z.enum(BARCODE_FORMATS),
-    lookupStatus: z.enum(LOOKUP_STATUSES),
-    source: z.enum(PRODUCT_SOURCES).nullable(),
   })
-  .superRefine(({ barcode, format, lookupStatus, source }, ctx) => {
+  .superRefine(({ barcode, format }, ctx) => {
     const parsed = parseBarcode(barcode, format);
     if (!parsed.ok) {
       ctx.addIssue({ code: "custom", path: ["barcode"], message: BARCODE_PROBLEM_MESSAGES[parsed.problem] });
-    }
-    if ((lookupStatus === "FOUND") !== (source !== null)) {
-      ctx.addIssue({ code: "custom", path: ["source"], message: "Source must match the lookup result" });
     }
   });
 
@@ -109,9 +99,7 @@ export function pullItemFieldsSchema(today: string) {
 
 export type PullItemFieldsValues = z.input<ReturnType<typeof pullItemFieldsSchema>>;
 
-const gtinSchema = z.string().refine(isValidGtin14, "Scan the product again");
-
-export const externalLookupSchema = z.object({ gtin: gtinSchema });
+export const gtinSchema = z.string().refine(isValidGtin14, "Scan the product again");
 
 // Shape only: the date rules need the store's today, so `createPullItem` re-checks with `pullItemFieldsSchema`.
 export const createPullItemSchema = z.object({
