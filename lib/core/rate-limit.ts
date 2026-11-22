@@ -25,6 +25,14 @@ export const RATE_LIMITS = {
 // Wrong `/manage/login` passwords per user, across sessions (audit A3).
 export const MANAGER_PASSWORD_FAILURES: RollingRule = { limit: 20, periodMs: 24 * HOUR };
 
+// Wrong `/sign-in` passwords (audit A8). Counted per user and IP, so one outsider can't lock
+// the account; the per-user cap only stops guessing spread across many IPs.
+export const SIGN_IN_FAILURES = {
+  pair: { limit: 5, windowMs: 15 * MINUTE },
+  pairDaily: { limit: 20, periodMs: 24 * HOUR },
+  user: { limit: 100, periodMs: 24 * HOUR },
+} as const satisfies { pair: RateLimitRule; pairDaily: RollingRule; user: RollingRule };
+
 export const MAX_PENDING_MEMBERS = 25;
 
 const TOO_MANY = "Too many tries. Wait a few minutes and try again.";
@@ -38,7 +46,7 @@ function cleanUpOldWindows(now: number) {
 
 async function countHit(key: string, windowMs: number): Promise<number> {
   const now = Date.now();
-  const windowStart = new Date(now - (now % windowMs));
+  const windowStart = windowStartOf(now, windowMs);
   const { count } = await db.rateLimit.upsert({
     where: { key_windowStart: { key, windowStart } },
     create: { key, windowStart },
@@ -52,6 +60,19 @@ async function countHit(key: string, windowMs: number): Promise<number> {
 /** Counts one hit in the current fixed window; false when the key is over its limit. */
 export async function hitRateLimit(key: string, { limit, windowMs }: RateLimitRule): Promise<boolean> {
   return (await countHit(key, windowMs)) <= limit;
+}
+
+function windowStartOf(now: number, windowMs: number): Date {
+  return new Date(now - (now % windowMs));
+}
+
+/** True when `key` already has `limit` hits in the current fixed window. Doesn't count a hit. */
+export async function isOverRateLimit(key: string, { limit, windowMs }: RateLimitRule): Promise<boolean> {
+  const row = await db.rateLimit.findUnique({
+    where: { key_windowStart: { key, windowStart: windowStartOf(Date.now(), windowMs) } },
+    select: { count: true },
+  });
+  return (row?.count ?? 0) >= limit;
 }
 
 // Rolling counts sum hourly windows, so `periodMs` can't be longer than the cleanup age.

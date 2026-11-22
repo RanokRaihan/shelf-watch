@@ -29,6 +29,7 @@ The password is not a separate login. A manager signs in with their PIN like eve
 - Sent to the browser in an httpOnly cookie named `sw_device`.
 - Lasts about 90 days, renewed each time the phone is used (`lastSeenAt` is updated).
 - A device only counts if it has `approvedAt` set and `revokedAt` empty.
+- The server enforces the 90 days too: a device whose `lastSeenAt` (or `createdAt`, if never used) is older than that counts as revoked, so a copied cookie doesn't outlive the browser's max age.
 
 ### Session (short-lived)
 - Answers: "Who is using the app right now, and are they still active?"
@@ -158,11 +159,11 @@ Standard email reset link. This needs an email sending service set up before lau
 
 ### 4.12 Manager signs in on a new device
 For a manager (or anyone with a password) on a browser that has no trusted device, so there's no PIN screen and no QR to scan. Members have no password; they use the store QR (4.3, 4.7).
-1. Opens `/sign-in`. Only a browser with no session, no trusted device and no pending device sees it; the others go to `/today`, `/unlock` or `/pending`.
+1. Opens `/sign-in`. Only a browser with no session, no trusted device and no pending device sees it; the others go to `/pulls`, `/unlock` or `/pending`.
 2. Enters username or email, and password.
 3. The user must have a password, be ACTIVE, and not be locked. Every failure shows the same message, "Wrong username or password.", so the page never reveals whether an account exists.
 4. On success a new approved Device is created for this user (`sw_device` is set, replacing any old cookie; a revoked device row left in the browser isn't touched), and a session starts with manager access, since they just typed their password.
-5. They land on `/today`. Next time on this browser they only need their PIN.
+5. They land on `/pulls`. Next time on this browser they only need their PIN.
 
 ---
 
@@ -174,8 +175,8 @@ For a manager (or anyone with a password) on a browser that has no trusted devic
 - A correct PIN resets the count.
 
 ### Password
-- Sign in (`/sign-in`, 4.12): same idea as the PIN, with `failedPasswordAttempts` and `passwordLockedUntil` on User: 5 wrong tries lock for about 1, then 5, then 15 minutes. While locked the password isn't checked, and the page shows the same "Wrong username or password." as any other failure.
-- Manager access (`/manage/login`, 4.5): counted on the Session instead (`Session.failedPasswordAttempts`), so nobody can lock a manager out of manager access from outside. After 5 wrong tries the session is deleted and they unlock with their PIN again. A correct password resets the count. It doesn't read or write the User lock fields.
+- Sign in (`/sign-in`, 4.12): wrong passwords are counted per user and IP (in `RateLimit`), not on the whole account, so someone who knows a username can't lock the real user out from elsewhere. 5 wrong tries from one IP block that user on that IP for the rest of a 15-minute window, and 20 in 24 hours block it for the day. A backstop of 100 wrong tries in 24 hours across all IPs blocks the user everywhere, to stop guessing spread over many IPs. While blocked the password isn't checked, and the page shows the same "Wrong username or password." as any other failure. `failedPasswordAttempts` and `passwordLockedUntil` on User are no longer used.
+- Manager access (`/manage/login`, 4.5): counted on the Session instead (`Session.failedPasswordAttempts`), so nobody can lock a manager out of manager access from outside. After 5 wrong tries the session is deleted and they unlock with their PIN again. A correct password resets the count. It doesn't read or write the User lock fields. Wrong passwords are also counted per user across sessions: at 20 in 24 hours, manager access is refused even with the right password until old misses age out, so re-unlocking with the PIN can't reset the count.
 
 ### Storing secrets
 - PINs and passwords are stored only as hashes (bcrypt or argon2).

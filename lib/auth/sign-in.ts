@@ -4,8 +4,15 @@ import { MANAGER_TTL_MS, SESSION_TTL_MS } from "@/lib/auth/auth-config";
 import { db } from "@/lib/db";
 import { getClientIp } from "@/lib/core/client-ip";
 import { AppError } from "@/lib/core/errors";
-import { assertRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
-import { afterFailedAttempt } from "@/lib/auth/lockout";
+import {
+  assertRateLimit,
+  hitRateLimit,
+  hitRollingLimit,
+  isOverRateLimit,
+  isOverRollingLimit,
+  RATE_LIMITS,
+  SIGN_IN_FAILURES,
+} from "@/lib/core/rate-limit";
 import { hashSecret, verifySecret } from "@/lib/auth/passwords";
 import { assertGuest, setAuthCookies } from "@/lib/auth/session";
 import { hashToken, newToken } from "@/lib/auth/tokens";
@@ -26,7 +33,8 @@ export async function signInWithPassword({
   password,
 }: SignInValues): Promise<void> {
   await assertGuest();
-  await assertRateLimit(`sign-in:ip:${await getClientIp()}`, RATE_LIMITS.signInIp);
+  const ip = await getClientIp();
+  await assertRateLimit(`sign-in:ip:${ip}`, RATE_LIMITS.signInIp);
 
   const user = await db.user.findUnique({
     where: identifier.includes("@") ? { email: identifier } : { username: identifier },
@@ -35,44 +43,45 @@ export async function signInWithPassword({
       storeId: true,
       status: true,
       passwordHash: true,
-      passwordLockedUntil: true,
     },
   });
 
-  const now = Date.now();
-  const locked = !!user?.passwordLockedUntil && user.passwordLockedUntil.getTime() > now;
+  const keys = user && {
+    pair: `sign-in-fail:user:${user.id}:ip:${ip}`,
+    pairDaily: `sign-in-fail-daily:user:${user.id}:ip:${ip}`,
+    user: `sign-in-fail:user:${user.id}`,
+  };
+  const blocked =
+    !!keys &&
+    (
+      await Promise.all([
+        isOverRateLimit(keys.pair, SIGN_IN_FAILURES.pair),
+        isOverRollingLimit(keys.pairDaily, SIGN_IN_FAILURES.pairDaily),
+        isOverRollingLimit(keys.user, SIGN_IN_FAILURES.user),
+      ])
+    ).some(Boolean);
 
-  if (!user || !user.passwordHash || user.status !== "ACTIVE" || locked) {
+  if (!user || !keys || !user.passwordHash || user.status !== "ACTIVE" || blocked) {
     await verifySecret(password, await getDummyHash());
     throw new AppError("UNAUTHENTICATED", WRONG);
   }
 
   if (!(await verifySecret(password, user.passwordHash))) {
-    // Atomic increment, so parallel guesses each count.
-    const { failedPasswordAttempts } = await db.user.update({
-      where: { id: user.id },
-      data: { failedPasswordAttempts: { increment: 1 } },
-      select: { failedPasswordAttempts: true },
-    });
-    const { lockedUntil } = afterFailedAttempt(failedPasswordAttempts, now, "password");
-    if (lockedUntil) {
-      await db.user.update({
-        where: { id: user.id },
-        data: { passwordLockedUntil: lockedUntil },
-      });
-    }
+    await Promise.all([
+      hitRateLimit(keys.pair, SIGN_IN_FAILURES.pair),
+      hitRollingLimit(keys.pairDaily, SIGN_IN_FAILURES.pairDaily),
+      hitRollingLimit(keys.user, SIGN_IN_FAILURES.user),
+    ]);
     throw new AppError("UNAUTHENTICATED", WRONG);
   }
+
+  const now = Date.now();
 
   const deviceToken = newToken();
   const sessionToken = newToken();
   const at = new Date(now);
 
   await db.$transaction(async (tx) => {
-    await tx.user.update({
-      where: { id: user.id },
-      data: { failedPasswordAttempts: 0, passwordLockedUntil: null },
-    });
     const device = await tx.device.create({
       data: {
         storeId: user.storeId,

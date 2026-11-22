@@ -59,6 +59,9 @@ export async function createPullItem(
       throw new AppError("NOT_FOUND", "We couldn't find this product. Scan it again.");
     }
 
+    // Serializes saves for this product, so two phones can't both pass the duplicate check.
+    await tx.$queryRaw`SELECT id FROM "StoreProduct" WHERE id = ${storeProduct.id} FOR UPDATE`;
+
     const duplicate = await tx.pullItem.findFirst({
       where: { storeId: actor.storeId, gtin: input.gtin, status: "PENDING", expiryDate, pullDate },
       select: { id: true },

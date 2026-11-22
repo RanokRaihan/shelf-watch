@@ -54,7 +54,7 @@ Current architecture decisions and why they were made. When a decision changes, 
 - 2026-11-08: Manager access needs the MANAGER role plus a password confirmed in the last 15 minutes (`Session.managerUntil`). Lock clears `managerUntil` and goes to `/pulls`; the PIN session stays. After the password it always returns to `/manage` (no `?next=` until there are more manager pages).
 - 2026-11-08: Joining creates a PENDING ASSOCIATE and an unapproved Device in the store found from the token on the server (the form never sends a store id), sets only `sw_device`, and the client goes to `/pending`. A revoked or unknown device can join again, replacing its `sw_device`.
 - 2026-11-09: Password sign-in at `/sign-in` is guest-only, so it always creates a new approved Device and replaces `sw_device`; the session starts with manager access. Every failure, locked included, says "Wrong username or password." with no tries-left count, and unknown users are checked against a dummy hash so timing doesn't leak.
-- 2026-11-09: Password lockout is split. `/sign-in` uses the User fields (`failedPasswordAttempts`, `passwordLockedUntil`, 1/5/15 min). `/manage/login` counts on `Session.failedPasswordAttempts`, and the 5th wrong password deletes the session (back to the PIN), so nobody outside can lock a manager out of manager access.
+- 2026-11-22: Password lockout is split. `/sign-in` counts wrong passwords per user and IP in `RateLimit` (`SIGN_IN_FAILURES`: 5 per 15 min and 20 per 24 hours per pair, 100 per 24 hours per user across IPs), so nobody can keep a manager locked out from elsewhere; the User fields `failedPasswordAttempts` and `passwordLockedUntil` are unused. `/manage/login` counts on `Session.failedPasswordAttempts`, and the 5th wrong password deletes the session (back to the PIN), so nobody outside can lock a manager out of manager access.
 - 2026-11-08: The device and entry helpers live in `lib/auth/session.ts` (auth-flow calls it `lib/auth.ts`).
 
 ## Members
@@ -99,8 +99,12 @@ Current architecture decisions and why they were made. When a decision changes, 
 - 2026-11-07: `User.username` is unique across all stores.
 - 2026-11-21: Rate limits are fixed-window counters in Postgres (`RateLimit`, one row per key and window, incremented with an atomic upsert), so they hold across restarts and instances. Limits are in `RATE_LIMITS` (`lib/core/rate-limit.ts`): register, join (per IP and per join token), rejoin and sign-in per IP, lookup per store, and one shared cap on provider calls that turns into a failed lookup (manual entry) instead of an error. Product saves are limited per store and edit suggestions per user. Wrong `/manage/login` passwords are also counted per user over a rolling 24 hours (`MANAGER_PASSWORD_FAILURES`, summed from hourly windows); at 20, manager access is refused even with the right password until old misses age out, so re-unlocking with the PIN can't reset the count. Join also refuses new requests while a store has `MAX_PENDING_MEMBERS` pending. The client IP is the first `x-forwarded-for` entry (`getClientIp()`), so production must sit behind a proxy that overwrites that header. Old windows are deleted now and then during a hit, so no cron is needed.
 
+- 2026-11-22: Devices expire on the server too: `isDeviceExpired()` treats a device unused for `DEVICE_TTL_MS` (from `lastSeenAt`, else `createdAt`) as revoked in `getSession()`, `getDevice()` and `unlockWithPin()`. No schema change; the Phones list shows it as Expired.
+- 2026-11-22: Signed-in pages refresh when the app becomes visible after at least 5 seconds hidden (`RefreshOnVisible` in `app/(app)/layout.tsx`), so a phone that slept, including across midnight, shows today's list and an ended session goes to `/unlock`.
+- 2026-11-22: Saving a pull item locks its `StoreProduct` row (`FOR UPDATE`) before the duplicate check, so two phones can't save the same dates twice. No database constraint backs it.
+
 ## Not built yet
 
-- Restore a removed member, reset PIN, promote, per-device revoke, ending a single session.
+- Restore a removed member, reset PIN, promote.
 - Password reset by email (auth-flow 4.8), so `/sign-in` has no "Forgot password?" link.
 - A PWA manifest. When added, set `start_url` to `/pulls`.

@@ -67,6 +67,18 @@ export async function endSession(): Promise<void> {
   jar.delete(SESSION_COOKIE);
 }
 
+/**
+ * True when the device hasn't been used within `DEVICE_TTL_MS` (or, if never
+ * used, since it was created). The cookie's max age is enforced only by the
+ * browser, so the server treats an expired device as revoked.
+ */
+export function isDeviceExpired(
+  device: { lastSeenAt: Date | null; createdAt: Date },
+  now: number = Date.now(),
+): boolean {
+  return now - (device.lastSeenAt ?? device.createdAt).getTime() > DEVICE_TTL_MS;
+}
+
 const sessionInclude = {
   user: {
     select: {
@@ -80,7 +92,14 @@ const sessionInclude = {
     },
   },
   device: {
-    select: { id: true, storeId: true, approvedAt: true, revokedAt: true },
+    select: {
+      id: true,
+      storeId: true,
+      approvedAt: true,
+      revokedAt: true,
+      lastSeenAt: true,
+      createdAt: true,
+    },
   },
 } as const;
 
@@ -121,7 +140,7 @@ export async function getSession(): Promise<AuthContext | null> {
     return null;
   }
 
-  if (device.revokedAt || !device.approvedAt) return null;
+  if (device.revokedAt || !device.approvedAt || isDeviceExpired(device, now)) return null;
   if (user.status !== "ACTIVE") return null;
 
   if (now - session.lastActiveAt.getTime() > ACTIVE_TOUCH_MS) {
@@ -197,7 +216,7 @@ export type DeviceState =
  * What the `sw_device` cookie says about this phone. Read only: doesn't set
  * cookies or touch `lastSeenAt`, so it works in Server Components.
  * - `none`: no cookie, or no matching device
- * - `revoked`: device revoked, or its user is disabled
+ * - `revoked`: device revoked or expired, or its user is disabled
  * - `pending`: device or user still waiting for manager approval
  * - `trusted`: approved device of an ACTIVE user, ready for the PIN screen
  */
@@ -212,7 +231,9 @@ export async function getDevice(): Promise<DeviceState> {
   if (!device) return { state: "none" };
 
   const { user, store } = device;
-  if (device.revokedAt || user.status === "DISABLED") return { state: "revoked" };
+  if (device.revokedAt || isDeviceExpired(device) || user.status === "DISABLED") {
+    return { state: "revoked" };
+  }
 
   const owner = { user: { name: user.name, username: user.username }, store };
   if (!device.approvedAt || user.status === "PENDING") {

@@ -17,13 +17,14 @@ import {
 } from "@/lib/store/members";
 import { formatPhone } from "@/lib/format/phone";
 import { timeAgo } from "@/lib/format/relative-time";
-import { requireManager } from "@/lib/auth/session";
+import { isDeviceExpired, requireManager } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 
 type Device = Member["devices"][number];
 
-function deviceState(device: Device): { status: UserStatus; label: string } {
+function deviceState(device: Device, now: Date): { status: UserStatus; label: string } {
   if (device.revokedAt) return { status: "DISABLED", label: "Revoked" };
+  if (isDeviceExpired(device, now.getTime())) return { status: "DISABLED", label: "Expired" };
   if (!device.approvedAt) return { status: "PENDING", label: "Waiting" };
   return { status: "ACTIVE", label: "Active" };
 }
@@ -231,7 +232,7 @@ export async function MemberDetail({ params }: { params: Promise<{ id: string }>
         ) : (
           <ul className="divide-y border-t">
             {member.devices.map((device) => {
-              const state = deviceState(device);
+              const state = deviceState(device, now);
               const isCurrent = device.id === currentDevice.id;
               const canRevoke = member.status === "ACTIVE" && !device.revokedAt && !isCurrent;
               return (
