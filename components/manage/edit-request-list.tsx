@@ -6,7 +6,10 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { approveEditRequestAction, dismissEditRequestAction } from "@/actions/product-edit.action";
+import {
+  approveEditRequestAction,
+  dismissEditRequestAction,
+} from "@/actions/product-edit.action";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { ActionResult } from "@/lib/core/action-result";
@@ -25,7 +28,13 @@ export type EditRequestRow = {
 
 const BUTTON_CLASS = "h-11 text-base sm:h-9 sm:text-sm";
 
-function RequestRow({ request, onHide }: { request: EditRequestRow; onHide: (id: string) => void }) {
+function RequestRow({
+  request,
+  onHide,
+}: {
+  request: EditRequestRow;
+  onHide: (id: string) => void;
+}) {
   const router = useRouter();
   const [isApproving, startApprove] = useTransition();
   const [isDismissing, startDismiss] = useTransition();
@@ -53,16 +62,25 @@ function RequestRow({ request, onHide }: { request: EditRequestRow; onHide: (id:
     <li className="flex flex-col gap-3 px-4 py-3">
       <div className="flex min-w-0 flex-col gap-1">
         {request.proposedName ? (
-          <p className="flex flex-wrap items-center gap-x-2 text-base break-words">
-            <span className="text-muted-foreground line-through">{request.currentName}</span>
-            <ArrowRight aria-label="to" className="size-4 shrink-0 text-muted-foreground" />
+          <p className="flex flex-wrap items-center gap-x-2 text-base wrap-break-word">
+            <span className="text-muted-foreground line-through">
+              {request.currentName}
+            </span>
+            <ArrowRight
+              aria-label="to"
+              className="size-4 shrink-0 text-muted-foreground"
+            />
             <span className="font-medium">{request.proposedName}</span>
           </p>
         ) : (
-          <p className="text-base font-medium break-words">{request.currentName}</p>
+          <p className="text-base font-medium wrap-break-word">
+            {request.currentName}
+          </p>
         )}
         {request.note ? (
-          <p className="text-base break-words">&ldquo;{request.note}&rdquo;</p>
+          <p className="text-base wrap-break-word">
+            &ldquo;{request.note}&rdquo;
+          </p>
         ) : null}
         <p className="text-sm text-muted-foreground">
           {request.requestedBy} · {request.requestedAgo}
@@ -107,8 +125,8 @@ export function EditRequestList({ requests }: { requests: EditRequestRow[] }) {
   if (visible.length === 0) {
     return (
       <p className="text-base text-muted-foreground">
-        No requests right now. When a colleague taps &ldquo;Suggest a fix&rdquo; on a product, it
-        shows up here.
+        No requests right now. When a colleague taps &ldquo;Suggest a fix&rdquo;
+        on a product, it shows up here.
       </p>
     );
   }

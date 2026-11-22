@@ -19,7 +19,10 @@ type ProductEditContentProps = {
 
 // `/manage/products/[gtin]`: the store's own details for a product. With `?request=`, it
 // prefills a colleague's suggestion and saving approves it. Render inside Suspense.
-export async function ProductEditContent({ params, searchParams }: ProductEditContentProps) {
+export async function ProductEditContent({
+  params,
+  searchParams,
+}: ProductEditContentProps) {
   const { gtin } = await params;
   const { request } = await searchParams;
   const requestId = typeof request === "string" ? request : undefined;
@@ -29,7 +32,9 @@ export async function ProductEditContent({ params, searchParams }: ProductEditCo
   if (!isValidGtin14(gtin)) notFound();
   const product = await getStoreProductForEdit(user.storeId, gtin);
   if (!product) notFound();
-  const editRequest = requestId ? await getPendingEditRequest(user.storeId, gtin, requestId) : null;
+  const editRequest = requestId
+    ? await getPendingEditRequest(user.storeId, gtin, requestId)
+    : null;
 
   const doneHref = editRequest ? "/manage/requests" : "/scan";
   const details = [product.brand, product.size].filter(Boolean).join(" · ");
@@ -38,7 +43,10 @@ export async function ProductEditContent({ params, searchParams }: ProductEditCo
     <>
       <Link
         href={doneHref}
-        className={cn(buttonVariants({ variant: "ghost" }), "-ml-3 h-12 self-start gap-2 px-3 text-base")}
+        className={cn(
+          buttonVariants({ variant: "ghost" }),
+          "-ml-3 h-12 self-start gap-2 px-3 text-base",
+        )}
       >
         <ArrowLeft aria-hidden="true" className="size-5" />
         {editRequest ? "Requests" : "Scan"}
@@ -48,14 +56,23 @@ export async function ProductEditContent({ params, searchParams }: ProductEditCo
 
       {editRequest ? (
         <div className="flex gap-3 rounded-lg bg-primary/5 px-4 py-3 ring-1 ring-primary/30">
-          <MessageSquare aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+          <MessageSquare
+            aria-hidden="true"
+            className="mt-0.5 size-5 shrink-0 text-primary"
+          />
           <div className="flex min-w-0 flex-col gap-0.5 text-base">
-            <p className="font-medium">{editRequest.requestedBy.name} suggested a fix</p>
+            <p className="font-medium">
+              {editRequest.requestedBy.name} suggested a fix
+            </p>
             {editRequest.proposedName ? (
-              <p className="break-words">Name: {editRequest.proposedName}</p>
+              <p className="wrap-break-word">
+                Name: {editRequest.proposedName}
+              </p>
             ) : null}
             {editRequest.note ? (
-              <p className="break-words text-muted-foreground">&ldquo;{editRequest.note}&rdquo;</p>
+              <p className="wrap-break-word text-muted-foreground">
+                &ldquo;{editRequest.note}&rdquo;
+              </p>
             ) : null}
           </div>
         </div>
@@ -66,10 +83,18 @@ export async function ProductEditContent({ params, searchParams }: ProductEditCo
           <CardTitle className="text-lg">From the product database</CardTitle>
         </CardHeader>
         <CardContent className="flex items-center gap-4">
-          {product.imageUrl ? <ProductImagePreview src={product.imageUrl} /> : null}
+          {product.imageUrl ? (
+            <ProductImagePreview src={product.imageUrl} />
+          ) : null}
           <div className="flex min-w-0 flex-col gap-0.5">
-            <p className="text-base break-words">{product.sharedName ?? "No name"}</p>
-            {details ? <p className="text-sm text-muted-foreground break-words">{details}</p> : null}
+            <p className="text-base wrap-break-word">
+              {product.sharedName ?? "No name"}
+            </p>
+            {details ? (
+              <p className="text-sm text-muted-foreground wrap-break-word">
+                {details}
+              </p>
+            ) : null}
             <p className="font-mono text-sm tracking-wider text-muted-foreground">
               {product.barcodeValue}
             </p>
@@ -88,7 +113,11 @@ export async function ProductEditContent({ params, searchParams }: ProductEditCo
             defaultLeadDays={user.store.defaultLeadDays}
             doneHref={doneHref}
             defaultValues={{
-              name: editRequest?.proposedName ?? product.storeName ?? product.sharedName ?? "",
+              name:
+                editRequest?.proposedName ??
+                product.storeName ??
+                product.sharedName ??
+                "",
               itemNumber: product.itemNumber ?? "",
               aisle: product.aisle ?? "",
               section: product.section ?? "",

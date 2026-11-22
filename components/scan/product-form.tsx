@@ -11,7 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldTitle } from "@/components/ui/field";
 import type { ParsedBarcode } from "@/lib/barcode/gtin";
 import { toFormErrors } from "@/lib/core/action-result";
-import type { ProductPrefill, StoreProductDetails } from "@/lib/products/products";
+import type {
+  ProductPrefill,
+  StoreProductDetails,
+} from "@/lib/products/products";
 import {
   PRODUCT_BRAND_MAX,
   PRODUCT_NAME_MAX,
@@ -27,7 +30,12 @@ type ProductFormProps = {
   onRescan: () => void;
 };
 
-export function ProductForm({ barcode, prefill, onSaved, onRescan }: ProductFormProps) {
+export function ProductForm({
+  barcode,
+  prefill,
+  onSaved,
+  onRescan,
+}: ProductFormProps) {
   const defaultValues: ProductFieldsValues = {
     name: prefill.name,
     brand: prefill.brand,
@@ -36,7 +44,9 @@ export function ProductForm({ barcode, prefill, onSaved, onRescan }: ProductForm
   const fromDatabase = prefill.origin === "provider";
   // Brand and size come from the product database; they can only be typed when nothing is saved yet.
   const editableDetails = prefill.origin === "manual";
-  const readOnlyDetails = [prefill.brand, prefill.size].filter(Boolean).join(" · ");
+  const readOnlyDetails = [prefill.brand, prefill.size]
+    .filter(Boolean)
+    .join(" · ");
 
   const form = useForm({
     defaultValues,
@@ -84,15 +94,26 @@ export function ProductForm({ barcode, prefill, onSaved, onRescan }: ProductForm
               {({ formError, isSubmitting }) => (
                 <>
                   {typeof formError === "string" && (
-                    <FieldError className="w-full text-base">{formError}</FieldError>
+                    <FieldError className="w-full text-base">
+                      {formError}
+                    </FieldError>
                   )}
-                  <Button type="submit" disabled={isSubmitting} className={SCREEN_BUTTON_CLASS}>
+                  <Button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className={SCREEN_BUTTON_CLASS}
+                  >
                     {isSubmitting ? "Saving…" : "Save product"}
                   </Button>
                 </>
               )}
             </form.Subscribe>
-            <Button type="button" variant="outline" onClick={onRescan} className={SCREEN_BUTTON_CLASS}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onRescan}
+              className={SCREEN_BUTTON_CLASS}
+            >
               Rescan
             </Button>
           </>
@@ -100,11 +121,16 @@ export function ProductForm({ barcode, prefill, onSaved, onRescan }: ProductForm
       >
         <Field>
           <FieldTitle>Barcode number</FieldTitle>
-          <p className="font-mono text-xl tracking-wider">{barcode.barcodeValue}</p>
+          <p className="font-mono text-xl tracking-wider">
+            {barcode.barcodeValue}
+          </p>
         </Field>
         {fromDatabase && (
           <p className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-base">
-            <Info className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <Info
+              className="size-5 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
             Check the name before saving. A change applies only to your store.
           </p>
         )}
@@ -146,7 +172,7 @@ export function ProductForm({ barcode, prefill, onSaved, onRescan }: ProductForm
         ) : readOnlyDetails ? (
           <Field>
             <FieldTitle>Brand and size</FieldTitle>
-            <p className="text-base break-words">{readOnlyDetails}</p>
+            <p className="text-base wrap-break-word">{readOnlyDetails}</p>
           </Field>
         ) : null}
         {prefill.imageUrl ? (
