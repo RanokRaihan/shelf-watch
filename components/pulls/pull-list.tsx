@@ -7,6 +7,8 @@ import { markPullItemAction, undoPullItemAction } from "@/actions/pulls.action";
 import { PullItemCard, type PullItemCardData } from "@/components/pulls/pull-item-card";
 import type { MarkPullStatus } from "@/lib/pulls/pull-items";
 
+const OFFLINE_MESSAGE = "Couldn't save. Check your connection.";
+
 type PullListProps = {
   items: PullItemCardData[];
   actionable: boolean;
@@ -27,7 +29,13 @@ export function PullList({ items, actionable, empty }: PullListProps) {
   }
 
   async function undo(id: string) {
-    const result = await undoPullItemAction({ id });
+    let result;
+    try {
+      result = await undoPullItemAction({ id });
+    } catch {
+      toast.error(OFFLINE_MESSAGE);
+      return;
+    }
     if (!result.ok) {
       toast.error(result.error.message);
       return;
@@ -38,7 +46,14 @@ export function PullList({ items, actionable, empty }: PullListProps) {
 
   async function mark(item: PullItemCardData, status: MarkPullStatus) {
     setHiddenId(item.id, true);
-    const result = await markPullItemAction({ id: item.id, status });
+    let result;
+    try {
+      result = await markPullItemAction({ id: item.id, status });
+    } catch {
+      setHiddenId(item.id, false);
+      toast.error(OFFLINE_MESSAGE);
+      return;
+    }
     if (!result.ok) {
       setHiddenId(item.id, false);
       toast.error(result.error.message);
