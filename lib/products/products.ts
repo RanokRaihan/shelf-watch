@@ -183,6 +183,7 @@ export async function saveStoreProduct(
   input: StoreProductInput,
 ): Promise<StoreProductDetails> {
   const { gtin } = barcode;
+  await assertRateLimit(`product-save:store:${store.storeId}`, RATE_LIMITS.productSaveStore);
   const row = await db.$transaction(async (tx) => {
     const product = await tx.product.upsert({
       where: { gtin },

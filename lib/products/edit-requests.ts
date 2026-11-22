@@ -2,6 +2,7 @@ import "server-only";
 
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/core/errors";
+import { assertRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
 import {
   productDisplayName,
   renamePendingPullItems,
@@ -32,6 +33,7 @@ export async function createEditRequest(
   input: RequestProductEditValues,
 ): Promise<{ replaced: boolean }> {
   const { storeId, userId } = actor;
+  await assertRateLimit(`edit-request:user:${userId}`, RATE_LIMITS.editRequestUser);
   return db.$transaction(async (tx) => {
     const storeProduct = await tx.storeProduct.findUnique({
       where: { storeId_gtin: { storeId, gtin: input.gtin } },

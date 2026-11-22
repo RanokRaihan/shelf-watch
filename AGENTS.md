@@ -114,7 +114,7 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 - The read helpers in `lib/auth/session.ts` never set cookies, so they work in Server Components. `setAuthCookies()`, `setDeviceCookie()` and `endSession()` work only in server actions and route handlers.
 - Expired or idle sessions are deleted only on their next request. Anything that lists sessions must filter by the same rules as `getSession()`.
 - PIN lockout: `failedPinAttempts` keeps counting across locks and resets only on a correct PIN; `failedPinAttempts / 5` picks the step (1, 5, 15 min).
-- Password lockout is split: `/sign-in` uses the User fields; `/manage/login` counts on the Session, and the 5th miss ends the session. Don't touch the User lock fields from `/manage/login`.
+- Password lockout is split: `/sign-in` uses the User fields; `/manage/login` counts on the Session, and the 5th miss ends the session. Don't touch the User lock fields from `/manage/login`. It also has a per-user rolling cap in `RateLimit` (20 misses in 24 hours) that a new session doesn't reset.
 - Auth-flow calls the session module `lib/auth.ts`; it's `lib/auth/session.ts`.
 
 ### Phones and browsers
