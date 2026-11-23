@@ -9,6 +9,7 @@ import {
   storeNameFor,
 } from "@/lib/products/products";
 import type { UpdateStoreProductValues } from "@/lib/validations/product-edit.validation";
+import type { ProductListQuery } from "@/lib/validations/product-list.validation";
 
 /**
  * A store's own details for a product (name, item number, location, lead days). Callers pass
@@ -97,4 +98,68 @@ export async function updateStoreProduct(
     }
     return { name: input.name };
   });
+}
+
+export type StoreProductListItem = {
+  gtin: string;
+  name: string;
+  brand: string | null;
+  size: string | null;
+  itemNumber: string | null;
+  aisle: string | null;
+  section: string | null;
+  shelf: string | null;
+};
+
+export const PRODUCT_LIST_LIMIT = 50;
+
+/** The store's products, recently scanned first, filtered by `q` and the gap filter. */
+export async function listStoreProducts(
+  storeId: string,
+  query: ProductListQuery,
+): Promise<{ products: StoreProductListItem[]; hasMore: boolean }> {
+  const { q, filter } = query;
+  const contains = { contains: q, mode: "insensitive" as const };
+  const rows = await db.storeProduct.findMany({
+    where: {
+      storeId,
+      ...(filter === "no-location" ? { aisle: null, section: null, shelf: null } : {}),
+      ...(filter === "no-name" ? { name: null, product: { name: null } } : {}),
+      ...(q
+        ? {
+            OR: [
+              { name: contains },
+              { itemNumber: contains },
+              { product: { name: contains } },
+              { product: { brand: contains } },
+              { product: { barcodeValue: { contains: q } } },
+            ],
+          }
+        : {}),
+    },
+    orderBy: [{ lastScannedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }],
+    take: PRODUCT_LIST_LIMIT + 1,
+    select: {
+      gtin: true,
+      name: true,
+      itemNumber: true,
+      aisle: true,
+      section: true,
+      shelf: true,
+      product: { select: { name: true, brand: true, size: true } },
+    },
+  });
+  return {
+    products: rows.slice(0, PRODUCT_LIST_LIMIT).map((row) => ({
+      gtin: row.gtin,
+      name: productDisplayName(row.name, row.product.name),
+      brand: row.product.brand,
+      size: row.product.size,
+      itemNumber: row.itemNumber,
+      aisle: row.aisle,
+      section: row.section,
+      shelf: row.shelf,
+    })),
+    hasMore: rows.length > PRODUCT_LIST_LIMIT,
+  };
 }

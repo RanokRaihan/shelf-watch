@@ -8,7 +8,7 @@ import { countPendingMembers } from "@/lib/store/members";
 import { getSession, hasManagerAccess } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 
-// Tabs with waiting counts on Members (join requests) and Requests (product fixes). Reads the session
+// Tabs with waiting counts on Members (join requests) and Products (product fixes). Reads the session
 // without guarding (pages guard themselves); no count without manager access.
 async function ManageTabsWithBadges() {
   const auth = await getSession();
@@ -17,7 +17,7 @@ async function ManageTabsWithBadges() {
     countPendingMembers(auth.user.storeId),
     countPendingEditRequests(auth.user.storeId),
   ]);
-  return <ManageTabs badges={{ "/manage/members": members, "/manage/requests": requests }} />;
+  return <ManageTabs badges={{ "/manage/members": members, "/manage/products": requests }} />;
 }
 
 // Second bar under the top bar on manager pages: tabs on the left, Lock on

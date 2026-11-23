@@ -14,19 +14,21 @@ import { cn } from "@/lib/utils";
 
 type ProductEditContentProps = {
   params: Promise<{ gtin: string }>;
-  searchParams: Promise<{ request?: string | string[] }>;
+  searchParams: Promise<{ request?: string | string[]; from?: string | string[] }>;
 };
 
-// `/manage/products/[gtin]`: the store's own details for a product. With `?request=`, it
-// prefills a colleague's suggestion and saving approves it. Render inside Suspense.
+// `/manage/products/[gtin]`: the store's own details for a product. `?request=` prefills and approves a
+// colleague's suggestion; `?from=scan` sends Back to the scanner. Render inside Suspense.
 export async function ProductEditContent({
   params,
   searchParams,
 }: ProductEditContentProps) {
   const { gtin } = await params;
-  const { request } = await searchParams;
+  const { request, from } = await searchParams;
   const requestId = typeof request === "string" ? request : undefined;
-  const next = `/manage/products/${gtin}${requestId ? `?request=${encodeURIComponent(requestId)}` : ""}`;
+  const fromScan = from === "scan";
+  const query = requestId ? `?request=${encodeURIComponent(requestId)}` : fromScan ? "?from=scan" : "";
+  const next = `/manage/products/${gtin}${query}`;
   const { user } = await requireManager({ next });
 
   if (!isValidGtin14(gtin)) notFound();
@@ -36,7 +38,12 @@ export async function ProductEditContent({
     ? await getPendingEditRequest(user.storeId, gtin, requestId)
     : null;
 
-  const doneHref = editRequest ? "/manage/requests" : "/scan";
+  const back = editRequest
+    ? { href: "/manage/products/requests", label: "Requests" }
+    : fromScan
+      ? { href: "/scan", label: "Scan" }
+      : { href: "/manage/products", label: "Products" };
+  const doneHref = back.href;
   const details = [product.brand, product.size].filter(Boolean).join(" · ");
 
   return (
@@ -49,7 +56,7 @@ export async function ProductEditContent({
         )}
       >
         <ArrowLeft aria-hidden="true" className="size-5" />
-        {editRequest ? "Requests" : "Scan"}
+        {back.label}
       </Link>
 
       <h1 className="text-3xl font-bold tracking-tight">Edit product</h1>

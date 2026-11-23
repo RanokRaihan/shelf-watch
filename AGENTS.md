@@ -14,6 +14,8 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 
 ## Keeping this file lean
 
+- Before starting a task, ask me any questions you need to fully understand what I want.
+
 - After finishing a task, list every changed file grouped by review priority. High, Medium and Skip.
 - Update this file only when a command, rule, the folder layout, or a gotcha changes. Don't list files or describe what a component renders; that's what the code is for.
 - Record architecture decisions in `docs/decisions.md`. When one changes, edit or replace its entry instead of appending, so it only says what's true now.
@@ -47,7 +49,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 
 ## Folder layout
 
-- `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`); `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/products/[gtin]/suggest`, `/manage/*`). The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it.
+- `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`); `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/products/[gtin]/suggest`, `/manage/*`). The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it. The product list and requests share `(tabs)/products/(list)/layout.tsx`; the edit page `products/[gtin]` sits outside it.
 - `actions/`: server actions, one `"use server"` file per feature, named `<feature>.action.ts`. Never inside `app/`.
 - `components/<feature>/` (`auth/`, `pulls/`, `scan/`, `products/`, `manage/`): page sections, guards and skeletons. `components/layout/`: shared app chrome. `components/form/`: form fields shared across features. `components/ui/`: shadcn components.
 - `lib/`: all database and business logic, as plain functions.

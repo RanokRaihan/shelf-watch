@@ -9,7 +9,7 @@ export function ProductEditLink({ gtin, canEdit }: { gtin: string; canEdit: bool
   const Icon = canEdit ? Pencil : Flag;
   return (
     <Link
-      href={canEdit ? `/manage/products/${gtin}` : `/products/${gtin}/suggest`}
+      href={canEdit ? `/manage/products/${gtin}?from=scan` : `/products/${gtin}/suggest`}
       className={cn(buttonVariants({ variant: "ghost" }), "-ml-3 h-12 self-start gap-2 px-3 text-base")}
     >
       <Icon aria-hidden="true" className="size-5" />

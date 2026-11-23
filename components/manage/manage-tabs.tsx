@@ -8,7 +8,7 @@ import { TabLinks, type TabLink } from "@/components/layout/tab-links";
 const tabs: TabLink[] = [
   { href: "/manage", label: "Overview", exact: true },
   { href: "/manage/members", label: "Members" },
-  { href: "/manage/requests", label: "Requests" },
+  { href: "/manage/products", label: "Products" },
 ];
 
 // Count shown next to a tab label, keyed by the tab's `href`. Hidden when 0.

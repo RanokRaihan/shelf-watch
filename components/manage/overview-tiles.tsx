@@ -49,7 +49,7 @@ export async function OverviewTiles({ storeId, timezone }: { storeId: string; ti
       <Tile href="/pulls/previous" label="Overdue" count={buckets.previous} urgent />
       <Tile href="/pulls" label="Due today" count={buckets.today} />
       <Tile href="/manage/members" label="Join requests" count={members} />
-      <Tile href="/manage/requests" label="Product fixes" count={requests} />
+      <Tile href="/manage/products/requests" label="Product fixes" count={requests} />
     </div>
   );
 }

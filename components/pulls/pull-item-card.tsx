@@ -11,6 +11,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { formatDay } from "@/lib/format/calendar-day";
+import { locationText } from "@/lib/format/location";
 import type {
   MarkPullStatus,
   PullItemCard as PullItem,
@@ -24,16 +25,6 @@ type PullItemCardProps = {
   // Without it the card has no buttons (Upcoming).
   onMark?: (status: MarkPullStatus) => void;
 };
-
-function locationText({ aisle, section, shelf }: PullItem): string {
-  return [
-    aisle && `Aisle ${aisle}`,
-    section && `Section ${section}`,
-    shelf && `Shelf ${shelf}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
 
 function ProductImage({ src, name }: { src: string | null; name: string }) {
   if (!src) {
