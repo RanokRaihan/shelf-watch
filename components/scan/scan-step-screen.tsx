@@ -26,10 +26,12 @@ export type ScanStepHandlers = {
 export function ScanStepScreen({
   state,
   timezone,
+  canEdit,
   handlers,
 }: {
   state: ScanFlowState;
   timezone: string;
+  canEdit: boolean;
   handlers: ScanStepHandlers;
 }) {
   const { step, barcode, product, prefill } = state;
@@ -70,6 +72,7 @@ export function ScanStepScreen({
         product={product}
         barcodeValue={barcode.barcodeValue}
         pendingItems={state.pendingItems}
+        canEdit={canEdit}
         onCancel={handlers.rescan}
         onAddDate={handlers.addAnotherDate}
       />
@@ -81,6 +84,7 @@ export function ScanStepScreen({
         product={product}
         barcodeValue={barcode.barcodeValue}
         timezone={timezone}
+        canEdit={canEdit}
         onSaved={handlers.pullItemSaved}
         onCancel={handlers.rescan}
       />

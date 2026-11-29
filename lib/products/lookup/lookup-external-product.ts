@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { ProductSource } from "@/app/generated/prisma/client";
+import { hitRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
 import { isAllowedImageUrl } from "@/lib/products/image-hosts";
 import { openFoodFacts } from "@/lib/products/lookup/open-food-facts";
 import type { ProductProvider, ProviderProduct } from "@/lib/products/lookup/product-provider";
@@ -37,6 +38,11 @@ function cleanProduct(product: ProviderProduct): ProviderProduct {
 
 /** Asks each provider for the product. Saves nothing. */
 export async function lookUpExternalProduct(gtin: string): Promise<ExternalLookup> {
+  // Over the shared cap counts as a failed lookup: manual entry, nothing saved.
+  if (!(await hitRateLimit("lookup:provider:all", RATE_LIMITS.lookupProvider))) {
+    console.warn("[lookup] provider rate limit reached");
+    return { kind: "failed" };
+  }
   const signal = AbortSignal.timeout(LOOKUP_TIMEOUT_MS);
   let anyFailed = false;
 

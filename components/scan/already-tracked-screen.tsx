@@ -1,5 +1,6 @@
 import { CalendarPlus } from "lucide-react";
 
+import { ProductEditLink } from "@/components/scan/product-edit-link";
 import { ProductSummary } from "@/components/scan/product-summary";
 import { SCREEN_BUTTON_CLASS, ScanScreen } from "@/components/scan/scan-screen";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ type AlreadyTrackedScreenProps = {
   product: StoreProductDetails;
   barcodeValue: string;
   pendingItems: PendingPullItem[];
+  canEdit: boolean;
   onCancel: () => void;
   onAddDate: () => void;
 };
@@ -19,6 +21,7 @@ export function AlreadyTrackedScreen({
   product,
   barcodeValue,
   pendingItems,
+  canEdit,
   onCancel,
   onAddDate,
 }: AlreadyTrackedScreenProps) {
@@ -44,6 +47,7 @@ export function AlreadyTrackedScreen({
         size={product.size}
         barcodeValue={barcodeValue}
       />
+      <ProductEditLink gtin={product.gtin} canEdit={canEdit} />
       <ul className="flex flex-col divide-y rounded-lg border">
         {pendingItems.map((item) => (
           <li key={item.id} className="grid grid-cols-2 gap-2 px-3 py-2">

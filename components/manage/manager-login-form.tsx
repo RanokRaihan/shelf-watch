@@ -11,10 +11,10 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 // Password for manager access (docs/auth-flow.md 4.5). On success the action
-// redirects to /manage. A wrong or locked password shows under the field;
+// redirects to `next` (or /manage). A wrong or locked password shows under the field;
 // anything else (signed out, not a manager) toasts and refreshes so the
 // page's guard sends the user to the right place.
-export function ManagerLoginForm() {
+export function ManagerLoginForm({ next }: { next: string }) {
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [isRevealed, setIsRevealed] = useState(false);
@@ -35,7 +35,7 @@ export function ManagerLoginForm() {
         }
         setError(null);
         startTransition(async () => {
-          const result = await managerLoginAction({ password });
+          const result = await managerLoginAction({ password, next });
           if (result.ok) return;
 
           setPassword("");

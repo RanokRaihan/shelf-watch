@@ -3,6 +3,8 @@ import "server-only";
 import { MANAGER_TTL_MS, SESSION_TTL_MS } from "@/lib/auth/auth-config";
 import { db } from "@/lib/db";
 import { hashSecret } from "@/lib/auth/passwords";
+import { getClientIp } from "@/lib/core/client-ip";
+import { assertRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
 import { assertGuest, setAuthCookies } from "@/lib/auth/session";
 import { hashToken, newToken } from "@/lib/auth/tokens";
 import type { RegisterValues } from "@/lib/validations/register.validation";
@@ -26,6 +28,7 @@ export async function registerManager(
   // A phone that is signed in or already trusted can't start another store:
   // that would add a second Device and overwrite its `sw_device` cookie.
   await assertGuest();
+  await assertRateLimit(`register:ip:${await getClientIp()}`, RATE_LIMITS.register);
 
   const [passwordHash, pinHash] = await Promise.all([
     hashSecret(values.password),

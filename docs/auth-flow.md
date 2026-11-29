@@ -29,6 +29,7 @@ The password is not a separate login. A manager signs in with their PIN like eve
 - Sent to the browser in an httpOnly cookie named `sw_device`.
 - Lasts about 90 days, renewed each time the phone is used (`lastSeenAt` is updated).
 - A device only counts if it has `approvedAt` set and `revokedAt` empty.
+- The server enforces the 90 days too: a device whose `lastSeenAt` (or `createdAt`, if never used) is older than that counts as revoked, so a copied cookie doesn't outlive the browser's max age.
 
 ### Session (short-lived)
 - Answers: "Who is using the app right now, and are they still active?"
@@ -131,11 +132,11 @@ Approval exists because the QR is universal. Without it, anyone with a photo of 
 2. Manager taps "Reset PIN" on that person (needs manager access).
 3. Next time the colleague opens the app on their trusted phone, they are asked to set a new PIN. The trusted device proves who they are, so no temporary PIN is needed.
 
-### 4.7 New phone
-1. Colleague scans the store QR on the new phone and enters their existing username and PIN.
-2. A new Device is created for their user with `approvedAt` empty.
-3. Manager approves the new device.
-4. The old phone can be revoked from the manager's device list.
+### 4.7 New phone (or lost device cookie)
+1. Colleague scans the store QR on the phone, taps "Log in" and enters their existing username and PIN.
+2. The user must belong to the link's store and be ACTIVE. Every failure shows "Wrong username or PIN."; wrong PINs count toward the PIN lockout.
+3. No approval: the user was already approved. A new approved Device is created and a session starts.
+4. In the same transaction, all the user's other devices are revoked and their sessions deleted, so a member has one phone at a time.
 
 ### 4.8 Forgot password (manager)
 Standard email reset link. This needs an email sending service set up before launch.
@@ -158,11 +159,11 @@ Standard email reset link. This needs an email sending service set up before lau
 
 ### 4.12 Manager signs in on a new device
 For a manager (or anyone with a password) on a browser that has no trusted device, so there's no PIN screen and no QR to scan. Members have no password; they use the store QR (4.3, 4.7).
-1. Opens `/sign-in`. Only a browser with no session, no trusted device and no pending device sees it; the others go to `/today`, `/unlock` or `/pending`.
+1. Opens `/sign-in`. Only a browser with no session, no trusted device and no pending device sees it; the others go to `/pulls`, `/unlock` or `/pending`.
 2. Enters username or email, and password.
 3. The user must have a password, be ACTIVE, and not be locked. Every failure shows the same message, "Wrong username or password.", so the page never reveals whether an account exists.
 4. On success a new approved Device is created for this user (`sw_device` is set, replacing any old cookie; a revoked device row left in the browser isn't touched), and a session starts with manager access, since they just typed their password.
-5. They land on `/today`. Next time on this browser they only need their PIN.
+5. They land on `/pulls`. Next time on this browser they only need their PIN.
 
 ---
 
@@ -174,8 +175,8 @@ For a manager (or anyone with a password) on a browser that has no trusted devic
 - A correct PIN resets the count.
 
 ### Password
-- Sign in (`/sign-in`, 4.12): same idea as the PIN, with `failedPasswordAttempts` and `passwordLockedUntil` on User: 5 wrong tries lock for about 1, then 5, then 15 minutes. While locked the password isn't checked, and the page shows the same "Wrong username or password." as any other failure.
-- Manager access (`/manage/login`, 4.5): counted on the Session instead (`Session.failedPasswordAttempts`), so nobody can lock a manager out of manager access from outside. After 5 wrong tries the session is deleted and they unlock with their PIN again. A correct password resets the count. It doesn't read or write the User lock fields.
+- Sign in (`/sign-in`, 4.12): wrong passwords are counted per user and IP (in `RateLimit`), not on the whole account, so someone who knows a username can't lock the real user out from elsewhere. 5 wrong tries from one IP block that user on that IP for the rest of a 15-minute window, and 20 in 24 hours block it for the day. A backstop of 100 wrong tries in 24 hours across all IPs blocks the user everywhere, to stop guessing spread over many IPs. While blocked the password isn't checked, and the page shows the same "Wrong username or password." as any other failure. `failedPasswordAttempts` and `passwordLockedUntil` on User are no longer used.
+- Manager access (`/manage/login`, 4.5): counted on the Session instead (`Session.failedPasswordAttempts`), so nobody can lock a manager out of manager access from outside. After 5 wrong tries the session is deleted and they unlock with their PIN again. A correct password resets the count. It doesn't read or write the User lock fields. Wrong passwords are also counted per user across sessions: at 20 in 24 hours, manager access is refused even with the right password until old misses age out, so re-unlocking with the PIN can't reset the count.
 
 ### Storing secrets
 - PINs and passwords are stored only as hashes (bcrypt or argon2).
@@ -194,7 +195,7 @@ For a manager (or anyone with a password) on a browser that has no trusted devic
 
 ## 7. Known issues and open questions
 
-- **iOS home screen and cookies.** On iPhone, an app added to the home screen may not share cookies with Safari. A colleague who joins in Safari through the QR and then adds the app to the home screen may open it with no device token. Test this on a real iPhone. A possible fix: after joining, Safari shows a short one-time link code (valid about 10 minutes), and the home screen app asks for it on first open if it has no device token.
+- **iOS home screen and cookies.** On iPhone, an app added to the home screen may not share cookies with Safari. A colleague who joins in Safari through the QR and then adds the app to the home screen may open it with no device token. Test this on a real iPhone. The member can scan the QR again and use "Log in" (4.7), which revokes the Safari device.
 - **Offline.** PIN checks need a network connection. For version 1, show a clear "No connection" message. Offline unlock is a later feature.
 - **MODERATOR role.** What a moderator can do is not decided yet. If moderators can do anything that needs manager access, they also need an email and password, and the manager check must include them.
 - **Phone number.** Required on every user and unique. Stored as E.164 (for example `+12155551234`). Used for the daily morning text to the manager.

@@ -7,6 +7,7 @@ import { createPullItemAction } from "@/actions/scan.action";
 import { TextField, isFieldInvalid, toFieldErrors } from "@/components/form/text-field";
 import { DatePickerField } from "@/components/scan/date-picker-field";
 import { LocationFields } from "@/components/scan/location-fields";
+import { ProductEditLink } from "@/components/scan/product-edit-link";
 import { ProductSummary } from "@/components/scan/product-summary";
 import { PullOffsetChoice } from "@/components/scan/pull-offset-choice";
 import { SCREEN_BUTTON_CLASS, ScanScreen } from "@/components/scan/scan-screen";
@@ -33,6 +34,7 @@ type DateEntryFormProps = {
   product: StoreProductDetails;
   barcodeValue: string;
   timezone: string;
+  canEdit: boolean;
   onSaved: (saved: SavedPullItem) => void;
   onCancel: () => void;
 };
@@ -48,6 +50,7 @@ export function DateEntryForm({
   product,
   barcodeValue,
   timezone,
+  canEdit,
   onSaved,
   onCancel,
 }: DateEntryFormProps) {
@@ -126,6 +129,7 @@ export function DateEntryForm({
           size={product.size}
           barcodeValue={barcodeValue}
         />
+        <ProductEditLink gtin={product.gtin} canEdit={canEdit} />
 
         <form.Field name="expiryDate">
           {(field) => (

@@ -15,7 +15,7 @@ import { formatDay } from "@/lib/format/calendar-day";
 
 const CAMERA_IDLE_MS = 60_000;
 
-export function ScanFlow({ timezone }: { timezone: string }) {
+export function ScanFlow({ timezone, canEdit }: { timezone: string; canEdit: boolean }) {
   const [state, dispatch] = useReducer(scanFlowReducer, initialScanFlowState);
   const lookUp = useBarcodeLookup(dispatch);
   const scanning = state.step === "scanning";
@@ -64,7 +64,7 @@ export function ScanFlow({ timezone }: { timezone: string }) {
           onDetected={handleDetected}
         />
       </ScanningScreen>
-      <ScanStepScreen state={state} timezone={timezone} handlers={handlers} />
+      <ScanStepScreen state={state} timezone={timezone} canEdit={canEdit} handlers={handlers} />
     </>
   );
 }

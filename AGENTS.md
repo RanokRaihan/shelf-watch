@@ -14,6 +14,8 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 
 ## Keeping this file lean
 
+- Before starting a task, ask me any questions you need to fully understand what I want.
+
 - After finishing a task, list every changed file grouped by review priority. High, Medium and Skip.
 - Update this file only when a command, rule, the folder layout, or a gotcha changes. Don't list files or describe what a component renders; that's what the code is for.
 - Record architecture decisions in `docs/decisions.md`. When one changes, edit or replace its entry instead of appending, so it only says what's true now.
@@ -42,18 +44,18 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 ## Scope
 
 - Core loop (scan, set pull date, today's list) plus auth as described in `docs/auth-flow.md`.
-- No notifications or analytics until Ranok says so.
+- No notifications until Ranok says so. Stats live only on the manager Overview (`/manage`); no tracking or third-party analytics.
 - Never create or change the Prisma schema (`prisma/schema.prisma`); Ranok owns it.
 
 ## Folder layout
 
-- `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`); `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/manage/*`). The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it.
+- `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`); `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/products/[gtin]/suggest`, `/manage/*`). The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it. The product list and requests share `(tabs)/products/(list)/layout.tsx`; the edit page `products/[gtin]` sits outside it.
 - `actions/`: server actions, one `"use server"` file per feature, named `<feature>.action.ts`. Never inside `app/`.
-- `components/<feature>/` (`auth/`, `pulls/`, `scan/`, `manage/`): page sections, guards and skeletons. `components/layout/`: shared app chrome. `components/form/`: form fields shared across features. `components/ui/`: shadcn components.
+- `components/<feature>/` (`auth/`, `pulls/`, `scan/`, `products/`, `manage/`): page sections, guards and skeletons. `components/layout/`: shared app chrome. `components/form/`: form fields shared across features. `components/ui/`: shadcn components.
 - `lib/`: all database and business logic, as plain functions.
   - `db.ts` (the single Prisma client; don't create another) and `utils.ts` (shadcn `cn`) stay at the root.
   - `core/`: action plumbing and app-wide server helpers (`action-result`, `safe-action`, `errors`, `app-url`).
-  - `auth/`: auth, sessions, devices and secrets. `store/`: store management (members, invites, QR). `format/`: pure display helpers, safe on client and server. `barcode/`: GTIN parsing (pure). `products/`: products and third-party lookup providers. `pulls/`: pull items and date math (`pull-dates.ts` is pure). `validations/`: Zod schemas, named `<feature>.validation.ts`.
+  - `auth/`: auth, sessions, devices and secrets. `store/`: store management (members, invites, QR). `format/`: pure display helpers, safe on client and server. `barcode/`: GTIN parsing (pure). `products/`: products and third-party lookup providers. `pulls/`: pull items and date math (`pull-dates.ts` is pure). `overview/`: manager Overview stats. `validations/`: Zod schemas, named `<feature>.validation.ts`.
   - A new feature gets its own folder (for example `lib/pulls/pull-items.ts`).
   - Import with the full path (`@/lib/auth/session`). No barrel `index.ts` files.
 
@@ -75,8 +77,8 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 
 Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child that wraps its content, never in a layout.
 
-- Private pages (`/pulls`, `/scan`): `requireSession()`. No session goes to `/unlock`.
-- Manager pages (`/manage/*`): `requireManager()`. Colleagues go to `/pulls`; managers without recent password access go to `/manage/login`.
+- Private pages (`/pulls`, `/scan`, `/products/*`): `requireSession()`. No session goes to `/unlock`.
+- Manager pages (`/manage/*`): `requireManager()`. Colleagues go to `/pulls`; managers without recent password access go to `/manage/login`. Pass `{ next }` to come back to the page after the password.
 - `/manage/login`: `requireManagerLogin()`. A manager who already has access goes to `/manage`.
 - Guest-only pages (`/register`, `/sign-in`, `/join/[token]`): `requireGuest()`. A session goes to `/pulls`, a trusted device to `/unlock`, a pending one to `/pending`.
 - Entry pages: `/` (`getEntryRoute()`), `/unlock` and `/pending`. They never send anyone to `/`, so a revoked device can't loop.
@@ -108,12 +110,13 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 
 ### Auth
 
+- `getClientIp()` trusts the first `x-forwarded-for` entry. Behind a proxy that appends to the header instead of overwriting it, a client can fake its IP and dodge the rate limits.
 - Only sha256 hashes of device and session tokens are stored; `Session.id` is the hash, so never send session ids to the client. Join link tokens are the exception: stored plain, since they're printed on the wall.
 - Auth cookies set `secure` only in production, so phones can test over LAN http.
 - The read helpers in `lib/auth/session.ts` never set cookies, so they work in Server Components. `setAuthCookies()`, `setDeviceCookie()` and `endSession()` work only in server actions and route handlers.
 - Expired or idle sessions are deleted only on their next request. Anything that lists sessions must filter by the same rules as `getSession()`.
 - PIN lockout: `failedPinAttempts` keeps counting across locks and resets only on a correct PIN; `failedPinAttempts / 5` picks the step (1, 5, 15 min).
-- Password lockout is split: `/sign-in` uses the User fields; `/manage/login` counts on the Session, and the 5th miss ends the session. Don't touch the User lock fields from `/manage/login`.
+- Password lockout is split: `/sign-in` counts misses per user and IP in `RateLimit` (`SIGN_IN_FAILURES`) and no longer uses the User lock fields; `/manage/login` counts on the Session, and the 5th miss ends the session. Don't touch the User lock fields from `/manage/login`. It also has a per-user rolling cap in `RateLimit` (20 misses in 24 hours) that a new session doesn't reset.
 - Auth-flow calls the session module `lib/auth.ts`; it's `lib/auth/session.ts`.
 
 ### Phones and browsers

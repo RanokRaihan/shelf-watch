@@ -5,9 +5,9 @@ import { cookies } from "next/headers";
 import { DEVICE_COOKIE, SESSION_TTL_MS } from "@/lib/auth/auth-config";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/core/errors";
-import { lockedMessage, afterFailedAttempt } from "@/lib/auth/lockout";
+import { lockedMessage, recordFailedPin } from "@/lib/auth/lockout";
 import { verifySecret } from "@/lib/auth/passwords";
-import { getSession, setAuthCookies } from "@/lib/auth/session";
+import { getSession, isDeviceExpired, setAuthCookies } from "@/lib/auth/session";
 import { hashToken, newToken } from "@/lib/auth/tokens";
 import type { UnlockValues } from "@/lib/validations/unlock.validation";
 
@@ -15,7 +15,7 @@ import type { UnlockValues } from "@/lib/validations/unlock.validation";
  * PIN unlock (docs/auth-flow.md 4.4). The PIN only works on a trusted phone:
  * the `sw_device` cookie picks the user, so nobody types a username here.
  *
- * - Refused with FORBIDDEN if the device is missing, revoked or not approved,
+ * - Refused with FORBIDDEN if the device is missing, revoked, expired or not approved,
  *   or its user isn't ACTIVE.
  * - Wrong PINs are counted on the server (`failedPinAttempts`). Every
  *   `MAX_FAILED_ATTEMPTS` wrong tries set `lockedUntil`, growing 1, 5, 15 min.
@@ -37,6 +37,8 @@ export async function unlockWithPin({ pin }: UnlockValues): Promise<void> {
           id: true,
           approvedAt: true,
           revokedAt: true,
+          lastSeenAt: true,
+          createdAt: true,
           user: {
             select: {
               id: true,
@@ -66,25 +68,20 @@ export async function unlockWithPin({ pin }: UnlockValues): Promise<void> {
   const { user } = device;
   const now = Date.now();
 
+  if (isDeviceExpired(device, now)) {
+    throw new AppError(
+      "FORBIDDEN",
+      "This phone can't be unlocked right now. Ask your manager.",
+    );
+  }
+
   if (user.lockedUntil && user.lockedUntil.getTime() > now) {
     const message = lockedMessage(user.lockedUntil, now, "PIN");
     throw new AppError("FORBIDDEN", message, { pin: [message] });
   }
 
   if (!(await verifySecret(pin, user.pinHash))) {
-    // Atomic increment, so parallel guesses each count.
-    const { failedPinAttempts } = await db.user.update({
-      where: { id: user.id },
-      data: { failedPinAttempts: { increment: 1 } },
-      select: { failedPinAttempts: true },
-    });
-    const failure = afterFailedAttempt(failedPinAttempts, now, "PIN");
-    if (failure.lockedUntil) {
-      await db.user.update({
-        where: { id: user.id },
-        data: { lockedUntil: failure.lockedUntil },
-      });
-    }
+    const failure = await recordFailedPin(user.id, now);
     throw new AppError(failure.code, failure.message, { pin: [failure.message] });
   }
 

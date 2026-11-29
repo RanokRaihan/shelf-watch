@@ -5,10 +5,10 @@ import { parseBarcode, type ParsedBarcode } from "@/lib/barcode/gtin";
 import { ok } from "@/lib/core/action-result";
 import { AppError } from "@/lib/core/errors";
 import { createAction } from "@/lib/core/safe-action";
-import { lookUpExternalProduct } from "@/lib/products/lookup/lookup-external-product";
 import {
-  createProduct,
-  findStoreProduct,
+  lookUpStoreProduct,
+  saveStoreProduct,
+  type ProductPrefill,
   type StoreProductDetails,
 } from "@/lib/products/products";
 import { createPullItem, listPendingPullItems, type PendingPullItem } from "@/lib/pulls/pull-items";
@@ -16,7 +16,6 @@ import {
   barcodeLookupSchema,
   createProductSchema,
   createPullItemSchema,
-  externalLookupSchema,
 } from "@/lib/validations/scan.validation";
 
 export type BarcodeLookupResult =
@@ -26,7 +25,8 @@ export type BarcodeLookupResult =
       product: StoreProductDetails;
       pendingItems: PendingPullItem[];
     }
-  | { kind: "unknown"; barcode: ParsedBarcode };
+  | { kind: "needs-details"; barcode: ParsedBarcode; prefill: ProductPrefill }
+  | { kind: "lookup-failed"; barcode: ParsedBarcode };
 
 // The store comes from the session, never from the client.
 async function actor() {
@@ -50,21 +50,16 @@ export const lookUpBarcodeAction = createAction(
   async ({ barcode, format }): Promise<BarcodeLookupResult> => {
     const store = await actor();
     const parsed = parseOrThrow(barcode, format);
-    const product = await findStoreProduct(store, parsed.gtin);
-    if (!product) return { kind: "unknown", barcode: parsed };
+    const lookup = await lookUpStoreProduct(store, parsed);
+    if (lookup.kind !== "known") return { ...lookup, barcode: parsed };
     const pendingItems = await listPendingPullItems(store.storeId, parsed.gtin);
-    return { kind: "known", barcode: parsed, product, pendingItems };
+    return { kind: "known", barcode: parsed, product: lookup.product, pendingItems };
   },
 );
 
-export const lookUpExternalProductAction = createAction(externalLookupSchema, async ({ gtin }) => {
-  await actor();
-  return lookUpExternalProduct(gtin);
-});
-
 export const createProductAction = createAction(createProductSchema, async (values) => {
   const store = await actor();
-  return createProduct(store, { ...values, barcode: parseOrThrow(values.barcode, values.format) });
+  return saveStoreProduct(store, parseOrThrow(values.barcode, values.format), values);
 });
 
 export const createPullItemAction = createAction(createPullItemSchema, async (values) => {

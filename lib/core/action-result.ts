@@ -5,9 +5,9 @@ export type ErrorCode =
   | "VALIDATION"
   | "NOT_FOUND"
   | "CONFLICT"
-  // Reserved for when auth is in scope.
   | "UNAUTHENTICATED"
   | "FORBIDDEN"
+  | "RATE_LIMITED"
   | "INTERNAL";
 
 export type FieldErrors = Partial<Record<string, string[]>>;
