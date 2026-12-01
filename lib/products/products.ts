@@ -4,10 +4,12 @@ import type { Prisma } from "@/app/generated/prisma/client";
 import type { ParsedBarcode } from "@/lib/barcode/gtin";
 import { assertRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
 import { db } from "@/lib/db";
+import { emptyToNull } from "@/lib/format/text";
 import {
   lookUpExternalProduct,
   type ExternalLookup,
 } from "@/lib/products/lookup/lookup-external-product";
+import { isRelookupDue, providerFields, relookUpProduct } from "@/lib/products/relookup";
 
 export type ScanStore = { storeId: string; defaultLeadDays: number };
 
@@ -48,6 +50,7 @@ const productSelect = {
   size: true,
   imageUrl: true,
   lookupStatus: true,
+  lookedUpAt: true,
 } as const;
 
 type ProductRow = Prisma.ProductGetPayload<{ select: typeof productSelect }>;
@@ -57,10 +60,6 @@ const storeProductInclude = {
 } as const;
 
 type StoreProductRow = Prisma.StoreProductGetPayload<{ include: typeof storeProductInclude }>;
-
-export function emptyToNull(value: string): string | null {
-  return value === "" ? null : value;
-}
 
 // The store's own name overrides the shared one.
 export function productDisplayName(storeName: string | null, sharedName: string | null): string {
@@ -112,7 +111,6 @@ async function saveLookedUpProduct(
   barcode: ParsedBarcode,
   lookup: Exclude<ExternalLookup, { kind: "failed" }>,
 ): Promise<ProductRow> {
-  const found = lookup.kind === "found" ? lookup.product : null;
   return db.product.upsert({
     where: { gtin: barcode.gtin },
     update: {},
@@ -120,12 +118,8 @@ async function saveLookedUpProduct(
       gtin: barcode.gtin,
       barcodeFormat: barcode.barcodeFormat,
       barcodeValue: barcode.barcodeValue,
-      name: found ? emptyToNull(found.name) : null,
-      brand: found ? emptyToNull(found.brand) : null,
-      size: found ? emptyToNull(found.size) : null,
-      imageUrl: found ? emptyToNull(found.imageUrl) : null,
+      ...(lookup.kind === "found" ? providerFields(lookup.source, lookup.product) : {}),
       lookupStatus: lookup.kind === "found" ? "FOUND" : "NOT_FOUND",
-      source: lookup.kind === "found" ? lookup.source : null,
       lookedUpAt: new Date(),
     },
     select: productSelect,
@@ -133,8 +127,8 @@ async function saveLookedUpProduct(
 }
 
 /**
- * Our database first, then the providers. Known means this store has saved the product
- * and it has a name; anything else needs the product form.
+ * Our database first, then the providers. A stale NOT_FOUND or FAILED row is looked up again.
+ * Known means this store has saved the product and it has a name; anything else needs the form.
  */
 export async function lookUpStoreProduct(
   store: ScanStore,
@@ -147,6 +141,11 @@ export async function lookUpStoreProduct(
     const lookup = await lookUpExternalProduct(gtin);
     if (lookup.kind === "failed") return { kind: "lookup-failed" };
     product = await saveLookedUpProduct(barcode, lookup);
+  } else if (isRelookupDue({ gtin, ...product })) {
+    const { outcome } = await relookUpProduct({ gtin, ...product });
+    if (outcome !== "failed") {
+      product = await db.product.findUniqueOrThrow({ where: { gtin }, select: productSelect });
+    }
   }
 
   const storeProduct = await db.storeProduct.findUnique({
@@ -174,7 +173,7 @@ export async function lookUpStoreProduct(
 
 /**
  * Saves the product form for this store. The typed name goes on `StoreProduct`; the shared
- * `Product` is never changed. Brand and size are used only when no `Product` exists yet
+ * `Product` is never changed here. Brand and size are used only when no `Product` exists yet
  * (manual entry after a failed lookup).
  */
 export async function saveStoreProduct(

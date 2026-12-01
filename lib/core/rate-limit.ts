@@ -16,8 +16,6 @@ export const RATE_LIMITS = {
   rejoinIp: { limit: 10, windowMs: 15 * MINUTE },
   signInIp: { limit: 20, windowMs: 15 * MINUTE },
   lookupStore: { limit: 120, windowMs: MINUTE },
-  // Open Food Facts allows about 100 product reads a minute per server IP.
-  lookupProvider: { limit: 80, windowMs: MINUTE },
   productSaveStore: { limit: 60, windowMs: MINUTE },
   editRequestUser: { limit: 30, windowMs: HOUR },
 } satisfies Record<string, RateLimitRule>;
