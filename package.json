@@ -8,6 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
+    "products:relookup": "node --conditions=react-server --import tsx scripts/relookup-products.ts",
     "postinstall": "prisma generate && mkdir -p public && cp node_modules/zxing-wasm/dist/reader/zxing_reader.wasm public/"
   },
   "dependencies": {
@@ -47,6 +49,8 @@
     "eslint-config-next": "16.4.6",
     "prisma": "^7.10.1",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }

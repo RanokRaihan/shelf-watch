@@ -6,7 +6,8 @@ import type { BarcodeFormat } from "@/app/generated/prisma/client";
 import { AppError } from "@/lib/core/errors";
 import { db } from "@/lib/db";
 import { isAllowedImageUrl } from "@/lib/products/image-hosts";
-import { emptyToNull, productDisplayName } from "@/lib/products/products";
+import { emptyToNull } from "@/lib/format/text";
+import { productDisplayName } from "@/lib/products/products";
 import { dayToDbDate, dbDateToDay, todayIn } from "@/lib/pulls/pull-dates";
 import {
   pullItemFieldsSchema,

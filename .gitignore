@@ -48,3 +48,6 @@ next-env.d.ts
 
 # next dev --experimental-https
 /certificates
+
+# personal scratch notes
+/temp

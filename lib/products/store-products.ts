@@ -2,8 +2,8 @@ import "server-only";
 
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/core/errors";
+import { emptyToNull } from "@/lib/format/text";
 import {
-  emptyToNull,
   productDisplayName,
   renamePendingPullItems,
   storeNameFor,

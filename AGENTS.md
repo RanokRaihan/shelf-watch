@@ -24,7 +24,9 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 
 ## Commands
 
-- `npm run dev` (dev server), `npm run dev:https` (self-signed HTTPS, for the camera on LAN phones), `npm run build`, `npm run lint`. There's no test script.
+- `npm run dev` (dev server), `npm run dev:https` (self-signed HTTPS, for the camera on LAN phones), `npm run build`, `npm run lint`, `npm test` (Vitest).
+- `npm test` never uses `DATABASE_URL`. DB tests run only with `TEST_DATABASE_URL` (a disposable, migrated database) and are skipped otherwise.
+- `npm run products:relookup`: one-off re-check of every NOT_FOUND and FAILED product (see `docs/product-table.md`). Resumable with the command it prints.
 - `npm install` runs `prisma generate` and copies the scanner's `zxing_reader.wasm` into `public/` (`postinstall`, gitignored). The Prisma CLI config is `prisma7.config.ts` (schema and migrations paths, `DATABASE_URL` via dotenv).
 - Don't run migrations. Ranok runs them, or approves a one-time exception.
 
@@ -33,12 +35,14 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - Next.js 16 (App Router, TypeScript, Tailwind) with `cacheComponents` and `partialPrefetching` on. One app, no separate backend.
 - Prisma 7.10.1 (pinned) with the `@prisma/adapter-pg` driver adapter, on Postgres. The generated client is in `app/generated/prisma/` (gitignored).
 - shadcn/ui, style `base-nova`, built on `@base-ui/react`, not Radix. Toasts with `sonner`, forms with `@tanstack/react-form` + `zod`, hashing with `bcryptjs`, QR with `qrcode`, themes with `next-themes`.
-- `.env`: `DATABASE_URL`, and optional `APP_URL` (public origin for join links; set it in production). See `.env.example`.
+- `.env`: `DATABASE_URL`, and optional `APP_URL` (public origin for join links; set it in production), `OPENFDA_API_KEY`, `USDA_FDC_API_KEY` (product lookups) and `TEST_DATABASE_URL`. See `.env.example`.
 
 ## Docs
 
 - `docs/auth-flow.md`: Ranok's auth design (PIN, password, devices, sessions, manager access, user flows). Read it before touching auth. If the code and the doc disagree, ask.
 - `docs/decisions.md`: current architecture decisions and why.
+- `docs/product-table.md`: the Product / StoreProduct split, the provider chain and caps, and who may write `Product`. Read it before touching products or lookups.
+- `docs/api-keys.md`: how to get and add the optional lookup API keys.
 - `node_modules/next/dist/docs/`: the Next.js guides for this version.
 
 ## Scope
@@ -52,10 +56,11 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`); `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/products/[gtin]/suggest`, `/manage/*`). The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it. The product list and requests share `(tabs)/products/(list)/layout.tsx`; the edit page `products/[gtin]` sits outside it.
 - `actions/`: server actions, one `"use server"` file per feature, named `<feature>.action.ts`. Never inside `app/`.
 - `components/<feature>/` (`auth/`, `pulls/`, `scan/`, `products/`, `manage/`): page sections, guards and skeletons. `components/layout/`: shared app chrome. `components/form/`: form fields shared across features. `components/ui/`: shadcn components.
+- `scripts/`: one-off Node scripts, run with `tsx` under the `react-server` condition (see `package.json`). `tests/<feature>/`: Vitest tests, `*.test.ts`.
 - `lib/`: all database and business logic, as plain functions.
   - `db.ts` (the single Prisma client; don't create another) and `utils.ts` (shadcn `cn`) stay at the root.
   - `core/`: action plumbing and app-wide server helpers (`action-result`, `safe-action`, `errors`, `app-url`).
-  - `auth/`: auth, sessions, devices and secrets. `store/`: store management (members, invites, QR). `format/`: pure display helpers, safe on client and server. `barcode/`: GTIN parsing (pure). `products/`: products and third-party lookup providers. `pulls/`: pull items and date math (`pull-dates.ts` is pure). `overview/`: manager Overview stats. `validations/`: Zod schemas, named `<feature>.validation.ts`.
+  - `auth/`: auth, sessions, devices and secrets. `store/`: store management (members, invites, QR). `format/`: pure display and text helpers, safe on client and server. `barcode/`: GTIN parsing (pure). `products/`: products, re-lookup, and the third-party provider chain (`lookup/`, limits in `lookup-config.ts`). `pulls/`: pull items and date math (`pull-dates.ts` is pure). `overview/`: manager Overview stats. `validations/`: Zod schemas, named `<feature>.validation.ts`.
   - A new feature gets its own folder (for example `lib/pulls/pull-items.ts`).
   - Import with the full path (`@/lib/auth/session`). No barrel `index.ts` files.
 

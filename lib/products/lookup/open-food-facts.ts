@@ -2,11 +2,19 @@ import "server-only";
 
 import { z } from "zod";
 
-import type { ProductProvider } from "@/lib/products/lookup/product-provider";
+import type { ProductSource } from "@/app/generated/prisma/client";
+import { USER_AGENT, type ProductProvider } from "@/lib/products/lookup/product-provider";
 
+// `product_type=all` searches Open Food, Beauty, Pet Food and Products Facts in one call.
 const API_URL = "https://world.openfoodfacts.org/api/v2/product";
-const FIELDS = "product_name,product_name_en,brands,quantity,image_front_url";
-const USER_AGENT = "ShelfWatch/0.1";
+const FIELDS = "product_name,product_name_en,brands,quantity,image_front_url,product_type";
+
+const SOURCE_BY_TYPE: Record<string, ProductSource> = {
+  food: "OPEN_FOOD_FACTS",
+  beauty: "OPEN_BEAUTY_FACTS",
+  petfood: "OPEN_PET_FOOD_FACTS",
+  product: "OPEN_PRODUCTS_FACTS",
+};
 
 const responseSchema = z.object({
   status: z.number(),
@@ -17,6 +25,7 @@ const responseSchema = z.object({
       brands: z.string().optional(),
       quantity: z.string().optional(),
       image_front_url: z.string().optional(),
+      product_type: z.string().optional(),
     })
     .optional(),
 });
@@ -29,7 +38,8 @@ function toOpenFoodFactsCode(gtin: string): string {
 export const openFoodFacts: ProductProvider = {
   source: "OPEN_FOOD_FACTS",
   async lookUp(gtin, signal) {
-    const response = await fetch(`${API_URL}/${toOpenFoodFactsCode(gtin)}?fields=${FIELDS}`, {
+    const url = `${API_URL}/${toOpenFoodFactsCode(gtin)}?product_type=all&fields=${FIELDS}`;
+    const response = await fetch(url, {
       signal,
       headers: { "User-Agent": USER_AGENT },
       cache: "no-store",
@@ -43,6 +53,7 @@ export const openFoodFacts: ProductProvider = {
     const { product } = body;
     return {
       kind: "found",
+      source: SOURCE_BY_TYPE[product.product_type ?? "food"] ?? "OPEN_FOOD_FACTS",
       product: {
         name: product.product_name || product.product_name_en || "",
         brand: product.brands?.split(",")[0] ?? "",
