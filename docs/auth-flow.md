@@ -197,6 +197,5 @@ For a manager (or anyone with a password) on a browser that has no trusted devic
 
 - **iOS home screen and cookies.** On iPhone, an app added to the home screen may not share cookies with Safari. A colleague who joins in Safari through the QR and then adds the app to the home screen may open it with no device token. Test this on a real iPhone. The member can scan the QR again and use "Log in" (4.7), which revokes the Safari device.
 - **Offline.** PIN checks need a network connection. For version 1, show a clear "No connection" message. Offline unlock is a later feature.
-- **MODERATOR role.** What a moderator can do is not decided yet. If moderators can do anything that needs manager access, they also need an email and password, and the manager check must include them.
 - **Phone number.** Required on every user and unique. Stored as E.164 (for example `+12155551234`). Used for the daily morning text to the manager.
 - **Username** is unique across the whole app, not per store.

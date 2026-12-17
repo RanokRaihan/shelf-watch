@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import type { BarcodeFormat } from "@/app/generated/prisma/client";
+import type { BarcodeFormat, Prisma } from "@/app/generated/prisma/client";
 import { AppError } from "@/lib/core/errors";
 import { db } from "@/lib/db";
 import { isAllowedImageUrl } from "@/lib/products/image-hosts";
@@ -34,6 +34,30 @@ export async function listPendingPullItems(
   }));
 }
 
+// Serializes saves for this product, so two phones can't both pass the duplicate check.
+async function lockStoreProduct(tx: Prisma.TransactionClient, storeId: string, gtin: string) {
+  await tx.$queryRaw`SELECT id FROM "StoreProduct" WHERE "storeId" = ${storeId} AND gtin = ${gtin} FOR UPDATE`;
+}
+
+type PullItemDates = { storeId: string; gtin: string; expiryDate: Date | null; pullDate: Date };
+
+// Call after `lockStoreProduct`. `exceptId` is the item being put back.
+async function assertNoPendingDuplicate(
+  tx: Prisma.TransactionClient,
+  { storeId, gtin, expiryDate, pullDate }: PullItemDates,
+  exceptId?: string,
+) {
+  const duplicate = await tx.pullItem.findFirst({
+    where: { storeId, gtin, status: "PENDING", expiryDate, pullDate, id: { not: exceptId } },
+    select: { id: true },
+  });
+  if (duplicate) {
+    throw new AppError("CONFLICT", "This product already has a pull item with these dates.", {
+      pullDate: ["This product already has a pull item with these dates"],
+    });
+  }
+}
+
 /** Saves a pending pull item and writes the location back to the store's product. */
 export async function createPullItem(
   actor: PullItemActor,
@@ -60,18 +84,9 @@ export async function createPullItem(
       throw new AppError("NOT_FOUND", "We couldn't find this product. Scan it again.");
     }
 
-    // Serializes saves for this product, so two phones can't both pass the duplicate check.
-    await tx.$queryRaw`SELECT id FROM "StoreProduct" WHERE id = ${storeProduct.id} FOR UPDATE`;
-
-    const duplicate = await tx.pullItem.findFirst({
-      where: { storeId: actor.storeId, gtin: input.gtin, status: "PENDING", expiryDate, pullDate },
-      select: { id: true },
-    });
-    if (duplicate) {
-      throw new AppError("CONFLICT", "This product already has a pull item with these dates.", {
-        pullDate: ["This product already has a pull item with these dates"],
-      });
-    }
+    const { storeId } = actor;
+    await lockStoreProduct(tx, storeId, input.gtin);
+    await assertNoPendingDuplicate(tx, { storeId, gtin: input.gtin, expiryDate, pullDate });
 
     const productName = productDisplayName(storeProduct.name, storeProduct.product.name);
     await tx.pullItem.create({
@@ -120,7 +135,7 @@ export type PullItemCard = {
   addedOn: string;
 };
 
-export type MarkPullStatus = "PULLED" | "SKIPPED";
+export type PullMark = { status: "PULLED"; quantity: number } | { status: "SKIPPED" };
 
 function bucketWhere(storeId: string, bucket: PullBucket, today: string) {
   const day = dayToDbDate(today);
@@ -212,27 +227,51 @@ export async function listPullItems(
 export async function markPullItem(
   actor: PullItemActor,
   id: string,
-  status: MarkPullStatus,
+  mark: PullMark,
 ): Promise<void> {
   const today = dayToDbDate(todayIn(actor.timezone));
+  const data =
+    mark.status === "PULLED"
+      ? { status: mark.status, pulledAt: new Date(), pulledQuantity: mark.quantity }
+      : { status: mark.status, pulledAt: null, pulledQuantity: null };
   await db.$transaction(async (tx) => {
     const { count } = await tx.pullItem.updateMany({
       where: { id, storeId: actor.storeId, status: "PENDING", pullDate: { lte: today } },
-      data: { status, pulledAt: status === "PULLED" ? new Date() : null },
+      data,
     });
     if (count === 0) throw new AppError("CONFLICT", "This item was already handled.");
-    await tx.pullEvent.create({ data: { pullItemId: id, userId: actor.userId, action: status } });
+    await tx.pullEvent.create({ data: { pullItemId: id, userId: actor.userId, action: mark.status } });
   });
 }
 
-/** Puts a pulled or skipped item back on the list. */
-export async function undoPullItem(actor: PullItemActor, id: string): Promise<void> {
+/** Soft-deletes a pending item, whatever its pull date. */
+export async function deletePullItem(actor: PullItemActor, id: string): Promise<void> {
   await db.$transaction(async (tx) => {
     const { count } = await tx.pullItem.updateMany({
-      where: { id, storeId: actor.storeId, status: { in: ["PULLED", "SKIPPED"] } },
-      data: { status: "PENDING", pulledAt: null },
+      where: { id, storeId: actor.storeId, status: "PENDING" },
+      data: { status: "DELETED" },
+    });
+    if (count === 0) throw new AppError("CONFLICT", "This item was already handled.");
+    await tx.pullEvent.create({ data: { pullItemId: id, userId: actor.userId, action: "DELETED" } });
+  });
+}
+
+/** Puts a pulled, skipped or deleted item back on the list. */
+export async function undoPullItem(actor: PullItemActor, id: string): Promise<void> {
+  await db.$transaction(async (tx) => {
+    const item = await tx.pullItem.findFirst({
+      where: { id, storeId: actor.storeId },
+      select: { storeId: true, gtin: true, expiryDate: true, pullDate: true },
+    });
+    if (!item) throw new AppError("NOT_FOUND", "We couldn't find this item.");
+    await lockStoreProduct(tx, item.storeId, item.gtin);
+
+    const { count } = await tx.pullItem.updateMany({
+      where: { id, storeId: actor.storeId, status: { in: ["PULLED", "SKIPPED", "DELETED"] } },
+      data: { status: "PENDING", pulledAt: null, pulledQuantity: null },
     });
     if (count === 0) throw new AppError("CONFLICT", "This item is already back on the list.");
+    await assertNoPendingDuplicate(tx, item, id);
     await tx.pullEvent.create({ data: { pullItemId: id, userId: actor.userId, action: "EDITED" } });
   });
 }

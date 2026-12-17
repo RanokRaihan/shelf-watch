@@ -3,9 +3,13 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { markPullItemAction, undoPullItemAction } from "@/actions/pulls.action";
+import {
+  deletePullItemAction,
+  markPullItemAction,
+  undoPullItemAction,
+} from "@/actions/pulls.action";
 import { PullItemCard, type PullItemCardData } from "@/components/pulls/pull-item-card";
-import type { MarkPullStatus } from "@/lib/pulls/pull-items";
+import type { ActionResult } from "@/lib/core/action-result";
 
 const OFFLINE_MESSAGE = "Couldn't save. Check your connection.";
 
@@ -15,7 +19,7 @@ type PullListProps = {
   empty: React.ReactNode;
 };
 
-// Marked items hide right away; the action's refresh() then drops them from `items`.
+// Handled items hide right away; the action's refresh() then drops them from `items`.
 export function PullList({ items, actionable, empty }: PullListProps) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
 
@@ -44,11 +48,11 @@ export function PullList({ items, actionable, empty }: PullListProps) {
     toast.success(result.message);
   }
 
-  async function mark(item: PullItemCardData, status: MarkPullStatus) {
+  async function handle(item: PullItemCardData, action: () => Promise<ActionResult<null>>) {
     setHiddenId(item.id, true);
     let result;
     try {
-      result = await markPullItemAction({ id: item.id, status });
+      result = await action();
     } catch {
       setHiddenId(item.id, false);
       toast.error(OFFLINE_MESSAGE);
@@ -74,7 +78,12 @@ export function PullList({ items, actionable, empty }: PullListProps) {
         <li key={item.id}>
           <PullItemCard
             item={item}
-            onMark={actionable ? (status) => void mark(item, status) : undefined}
+            onMark={
+              actionable
+                ? (mark) => void handle(item, () => markPullItemAction({ id: item.id, ...mark }))
+                : undefined
+            }
+            onDelete={() => void handle(item, () => deletePullItemAction({ id: item.id }))}
           />
         </li>
       ))}

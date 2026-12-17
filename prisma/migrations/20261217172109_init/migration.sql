@@ -1,14 +1,26 @@
 -- CreateEnum
-CREATE TYPE "Role" AS ENUM ('MANAGER', 'MODERATOR', 'ASSOCIATE');
+CREATE TYPE "Role" AS ENUM ('MANAGER', 'ASSOCIATE');
 
 -- CreateEnum
 CREATE TYPE "UserStatus" AS ENUM ('PENDING', 'ACTIVE', 'DISABLED');
 
 -- CreateEnum
-CREATE TYPE "PullStatus" AS ENUM ('PENDING', 'PULLED', 'SKIPPED');
+CREATE TYPE "PullStatus" AS ENUM ('PENDING', 'PULLED', 'SKIPPED', 'DELETED');
 
 -- CreateEnum
-CREATE TYPE "PullAction" AS ENUM ('CREATED', 'EDITED', 'PULLED', 'SKIPPED');
+CREATE TYPE "PullAction" AS ENUM ('CREATED', 'EDITED', 'PULLED', 'SKIPPED', 'DELETED');
+
+-- CreateEnum
+CREATE TYPE "EditRequestStatus" AS ENUM ('PENDING', 'APPROVED', 'DISMISSED');
+
+-- CreateEnum
+CREATE TYPE "BarcodeFormat" AS ENUM ('UPC_A', 'UPC_E', 'EAN_13', 'EAN_8');
+
+-- CreateEnum
+CREATE TYPE "LookupStatus" AS ENUM ('FOUND', 'NOT_FOUND', 'FAILED');
+
+-- CreateEnum
+CREATE TYPE "ProductSource" AS ENUM ('OPEN_FOOD_FACTS', 'OPEN_BEAUTY_FACTS', 'OPEN_PET_FOOD_FACTS', 'OPEN_PRODUCTS_FACTS', 'OPENFDA', 'USDA_FDC', 'UPCITEMDB');
 
 -- CreateTable
 CREATE TABLE "Store" (
@@ -50,8 +62,8 @@ CREATE TABLE "StoreInvite" (
     "id" TEXT NOT NULL,
     "storeId" TEXT NOT NULL,
     "createdById" TEXT NOT NULL,
-    "tokenHash" TEXT NOT NULL,
-    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "token" TEXT NOT NULL,
+    "expiresAt" TIMESTAMP(3),
     "revokedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -79,6 +91,7 @@ CREATE TABLE "Session" (
     "userId" TEXT NOT NULL,
     "deviceId" TEXT NOT NULL,
     "managerUntil" TIMESTAMP(3),
+    "failedPasswordAttempts" INTEGER NOT NULL DEFAULT 0,
     "lastActiveAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "expiresAt" TIMESTAMP(3) NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -88,40 +101,70 @@ CREATE TABLE "Session" (
 
 -- CreateTable
 CREATE TABLE "Product" (
-    "upc" TEXT NOT NULL,
+    "gtin" TEXT NOT NULL,
+    "barcodeFormat" "BarcodeFormat" NOT NULL,
+    "barcodeValue" TEXT NOT NULL,
     "name" TEXT,
     "brand" TEXT,
+    "size" TEXT,
     "category" TEXT,
-    "source" TEXT,
-    "fetchedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "imageUrl" TEXT,
+    "lookupStatus" "LookupStatus" NOT NULL,
+    "source" "ProductSource",
+    "sourceData" JSONB,
+    "lookedUpAt" TIMESTAMP(3) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
 
-    CONSTRAINT "Product_pkey" PRIMARY KEY ("upc")
+    CONSTRAINT "Product_pkey" PRIMARY KEY ("gtin")
 );
 
 -- CreateTable
 CREATE TABLE "StoreProduct" (
     "id" TEXT NOT NULL,
     "storeId" TEXT NOT NULL,
-    "upc" TEXT NOT NULL,
+    "gtin" TEXT NOT NULL,
+    "name" TEXT,
     "itemNumber" TEXT,
-    "aisle" TEXT,
     "categoryName" TEXT,
+    "aisle" TEXT,
     "section" TEXT,
     "shelf" TEXT,
+    "leadDays" INTEGER,
+    "lastScannedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "StoreProduct_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "ProductEditRequest" (
+    "id" TEXT NOT NULL,
+    "storeId" TEXT NOT NULL,
+    "gtin" TEXT NOT NULL,
+    "requestedById" TEXT NOT NULL,
+    "proposedName" TEXT,
+    "note" TEXT,
+    "status" "EditRequestStatus" NOT NULL DEFAULT 'PENDING',
+    "resolvedById" TEXT,
+    "resolvedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "ProductEditRequest_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
 CREATE TABLE "PullItem" (
     "id" TEXT NOT NULL,
     "storeId" TEXT NOT NULL,
-    "upc" TEXT NOT NULL,
+    "gtin" TEXT NOT NULL,
     "productName" TEXT,
     "expiryDate" DATE,
     "pullDate" DATE NOT NULL,
     "status" "PullStatus" NOT NULL DEFAULT 'PENDING',
     "pulledAt" TIMESTAMP(3),
+    "pulledQuantity" INTEGER,
     "createdById" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -140,6 +183,15 @@ CREATE TABLE "PullEvent" (
     CONSTRAINT "PullEvent_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "RateLimit" (
+    "key" TEXT NOT NULL,
+    "windowStart" TIMESTAMP(3) NOT NULL,
+    "count" INTEGER NOT NULL DEFAULT 1,
+
+    CONSTRAINT "RateLimit_pkey" PRIMARY KEY ("key","windowStart")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "User_username_key" ON "User"("username");
 
@@ -150,7 +202,7 @@ CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
 CREATE UNIQUE INDEX "User_phone_key" ON "User"("phone");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "StoreInvite_tokenHash_key" ON "StoreInvite"("tokenHash");
+CREATE UNIQUE INDEX "StoreInvite_token_key" ON "StoreInvite"("token");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Device_tokenHash_key" ON "Device"("tokenHash");
@@ -165,13 +217,22 @@ CREATE INDEX "Session_userId_idx" ON "Session"("userId");
 CREATE INDEX "Session_deviceId_idx" ON "Session"("deviceId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "StoreProduct_storeId_upc_key" ON "StoreProduct"("storeId", "upc");
+CREATE INDEX "StoreProduct_storeId_aisle_idx" ON "StoreProduct"("storeId", "aisle");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "StoreProduct_storeId_gtin_key" ON "StoreProduct"("storeId", "gtin");
+
+-- CreateIndex
+CREATE INDEX "ProductEditRequest_storeId_status_idx" ON "ProductEditRequest"("storeId", "status");
 
 -- CreateIndex
 CREATE INDEX "PullItem_storeId_status_pullDate_idx" ON "PullItem"("storeId", "status", "pullDate");
 
 -- CreateIndex
 CREATE INDEX "PullEvent_pullItemId_idx" ON "PullEvent"("pullItemId");
+
+-- CreateIndex
+CREATE INDEX "RateLimit_windowStart_idx" ON "RateLimit"("windowStart");
 
 -- AddForeignKey
 ALTER TABLE "User" ADD CONSTRAINT "User_storeId_fkey" FOREIGN KEY ("storeId") REFERENCES "Store"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -198,13 +259,25 @@ ALTER TABLE "Session" ADD CONSTRAINT "Session_deviceId_fkey" FOREIGN KEY ("devic
 ALTER TABLE "StoreProduct" ADD CONSTRAINT "StoreProduct_storeId_fkey" FOREIGN KEY ("storeId") REFERENCES "Store"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "StoreProduct" ADD CONSTRAINT "StoreProduct_upc_fkey" FOREIGN KEY ("upc") REFERENCES "Product"("upc") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "StoreProduct" ADD CONSTRAINT "StoreProduct_gtin_fkey" FOREIGN KEY ("gtin") REFERENCES "Product"("gtin") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ProductEditRequest" ADD CONSTRAINT "ProductEditRequest_storeId_fkey" FOREIGN KEY ("storeId") REFERENCES "Store"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ProductEditRequest" ADD CONSTRAINT "ProductEditRequest_gtin_fkey" FOREIGN KEY ("gtin") REFERENCES "Product"("gtin") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ProductEditRequest" ADD CONSTRAINT "ProductEditRequest_requestedById_fkey" FOREIGN KEY ("requestedById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ProductEditRequest" ADD CONSTRAINT "ProductEditRequest_resolvedById_fkey" FOREIGN KEY ("resolvedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "PullItem" ADD CONSTRAINT "PullItem_storeId_fkey" FOREIGN KEY ("storeId") REFERENCES "Store"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "PullItem" ADD CONSTRAINT "PullItem_upc_fkey" FOREIGN KEY ("upc") REFERENCES "Product"("upc") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "PullItem" ADD CONSTRAINT "PullItem_gtin_fkey" FOREIGN KEY ("gtin") REFERENCES "Product"("gtin") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "PullItem" ADD CONSTRAINT "PullItem_createdById_fkey" FOREIGN KEY ("createdById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

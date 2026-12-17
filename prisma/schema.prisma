@@ -29,27 +29,27 @@ model Store {
 }
 
 model User {
-  id                     String        @id @default(cuid())
+  id                     String               @id @default(cuid())
   storeId                String
-  store                  Store         @relation(fields: [storeId], references: [id])
+  store                  Store                @relation(fields: [storeId], references: [id])
   name                   String
-  username               String        @unique
-  role                   Role          @default(ASSOCIATE)
-  status                 UserStatus    @default(PENDING)
-  email                  String?       @unique
-  phone                  String        @unique
+  username               String               @unique
+  role                   Role                 @default(ASSOCIATE)
+  status                 UserStatus           @default(PENDING)
+  email                  String?              @unique
+  phone                  String               @unique
   passwordHash           String?
   pinHash                String
-  failedPinAttempts      Int           @default(0)
+  failedPinAttempts      Int                  @default(0)
   lockedUntil            DateTime?
-  failedPasswordAttempts Int           @default(0)
+  failedPasswordAttempts Int                  @default(0)
   passwordLockedUntil    DateTime?
   approvedAt             DateTime?
-  createdAt              DateTime      @default(now())
-  updatedAt              DateTime      @updatedAt
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
   invites                StoreInvite[]
   devices                Device[]
-  createdPullItems       PullItem[]    @relation("PullItemCreatedBy")
+  createdPullItems       PullItem[]           @relation("PullItemCreatedBy")
   pullEvents             PullEvent[]
   sessions               Session[]
   editRequests           ProductEditRequest[] @relation("EditRequestRequestedBy")
@@ -104,7 +104,7 @@ model Session {
 }
 
 model Product {
-  gtin          String         @id // 14 digits, zero-padded; UPC-A, UPC-E and EAN-13 of one item share it
+  gtin          String               @id // 14 digits, zero-padded; UPC-A, UPC-E and EAN-13 of one item share it
   barcodeFormat BarcodeFormat
   barcodeValue  String // digits exactly as scanned, check digit included; what we print
   name          String?
@@ -116,8 +116,8 @@ model Product {
   source        ProductSource?
   sourceData    Json? // raw API response
   lookedUpAt    DateTime
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
   pullItems     PullItem[]
   storeProducts StoreProduct[]
   editRequests  ProductEditRequest[]
@@ -165,21 +165,22 @@ model ProductEditRequest {
 }
 
 model PullItem {
-  id          String      @id @default(cuid())
-  storeId     String
-  store       Store       @relation(fields: [storeId], references: [id])
-  gtin        String
-  product     Product     @relation(fields: [gtin], references: [gtin])
-  productName String?
-  expiryDate  DateTime?   @db.Date
-  pullDate    DateTime    @db.Date
-  status      PullStatus  @default(PENDING)
-  pulledAt    DateTime?
-  createdById String
-  createdBy   User        @relation("PullItemCreatedBy", fields: [createdById], references: [id])
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  events      PullEvent[]
+  id             String      @id @default(cuid())
+  storeId        String
+  store          Store       @relation(fields: [storeId], references: [id])
+  gtin           String
+  product        Product     @relation(fields: [gtin], references: [gtin])
+  productName    String?
+  expiryDate     DateTime?   @db.Date
+  pullDate       DateTime    @db.Date
+  status         PullStatus  @default(PENDING)
+  pulledAt       DateTime?
+  pulledQuantity Int? // units pulled; null = not recorded
+  createdById    String
+  createdBy      User        @relation("PullItemCreatedBy", fields: [createdById], references: [id])
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  events         PullEvent[]
 
   @@index([storeId, status, pullDate])
 }
@@ -207,7 +208,6 @@ model RateLimit {
 
 enum Role {
   MANAGER
-  MODERATOR
   ASSOCIATE
 }
 
@@ -221,6 +221,7 @@ enum PullStatus {
   PENDING
   PULLED
   SKIPPED
+  DELETED
 }
 
 enum PullAction {
@@ -228,6 +229,7 @@ enum PullAction {
   EDITED
   PULLED
   SKIPPED
+  DELETED
 }
 
 enum EditRequestStatus {

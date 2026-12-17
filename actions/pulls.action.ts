@@ -5,8 +5,12 @@ import { refresh } from "next/cache";
 import { requireSession } from "@/lib/auth/session";
 import { ok } from "@/lib/core/action-result";
 import { createAction } from "@/lib/core/safe-action";
-import { markPullItem, undoPullItem } from "@/lib/pulls/pull-items";
-import { markPullItemSchema, undoPullItemSchema } from "@/lib/validations/pulls.validation";
+import { deletePullItem, markPullItem, undoPullItem } from "@/lib/pulls/pull-items";
+import {
+  deletePullItemSchema,
+  markPullItemSchema,
+  undoPullItemSchema,
+} from "@/lib/validations/pulls.validation";
 
 // The store comes from the session, never from the client.
 async function actor() {
@@ -14,10 +18,16 @@ async function actor() {
   return { storeId: user.storeId, userId: user.id, timezone: user.store.timezone };
 }
 
-export const markPullItemAction = createAction(markPullItemSchema, async ({ id, status }) => {
-  await markPullItem(await actor(), id, status);
+export const markPullItemAction = createAction(markPullItemSchema, async ({ id, ...mark }) => {
+  await markPullItem(await actor(), id, mark);
   refresh();
-  return ok(null, status === "PULLED" ? "Marked pulled" : "Skipped");
+  return ok(null, mark.status === "PULLED" ? "Marked pulled" : "Skipped");
+});
+
+export const deletePullItemAction = createAction(deletePullItemSchema, async ({ id }) => {
+  await deletePullItem(await actor(), id);
+  refresh();
+  return ok(null, "Deleted");
 });
 
 export const undoPullItemAction = createAction(undoPullItemSchema, async ({ id }) => {
