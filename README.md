@@ -1,34 +1,77 @@
 # ShelfWatch
 
-ShelfWatch is a barcode-scan tool for retail teams to track product pull dates. Scan an item, set the date it needs to come off the shelf, and see what's due today.
+ShelfWatch helps retail teams pull products before they expire. Staff scan a barcode, set a pull date, and see what needs to come off the shelf today.
 
-## Stack
+## Features
 
-- Next.js (App Router, TypeScript, Tailwind CSS): one app, no separate backend
-- Prisma ORM (v7, with the `pg` driver adapter)
-- PostgreSQL
+- **Barcode scanning:** phone camera or typed number, with product details looked up from Open Food Facts, openFDA, USDA FoodData Central and UPCitemdb.
+- **Pull lists:** overdue, today and upcoming items. Mark items pulled (with quantity) or skipped, or delete them, all with undo.
+- **Manager overview:** team activity, on-time rate, units pulled and upcoming workload.
+- **Team access:** staff join by QR code with manager approval, then unlock their own phone with a PIN. Manager pages also require a password.
+- **Product corrections:** staff suggest fixes; managers approve or dismiss them.
 
-## Run locally
+## Tech stack
 
-Requires Node.js 20+ and a running Postgres database.
+- Next.js 16 (App Router), React 19, TypeScript
+- PostgreSQL with Prisma 7
+- Tailwind CSS 4, shadcn/ui
+- TanStack Form, Zod
+- Vitest
 
-1. Set up env:
-   ```bash
-   cp .env.example .env
-   ```
-   Then set `DATABASE_URL` in `.env` to your Postgres connection string.
-2. Install dependencies (this also generates the Prisma client):
-   ```bash
-   npm install
-   ```
-3. Start the dev server:
-   ```bash
-   npm run dev
-   ```
-   Open http://localhost:3000.
+## Getting started
 
-## Folder rules
+You need Node.js 20.19+, 22.12+ or 24+, and a PostgreSQL database.
 
-- All database and business logic lives in plain functions under `lib/`, in a folder per area (for example `lib/pulls/pull-items.ts`).
-- Server actions and route handlers only call `lib/` functions. No Prisma calls in components or actions.
-- `lib/db.ts` exports the single shared Prisma client. Import it only from `lib/`.
+```bash
+git clone https://github.com/RanokRaihan/shelf-watch.git
+cd shelf-watch
+cp .env.example .env        # then set DATABASE_URL
+npm install                 # also generates the Prisma client
+npx prisma migrate deploy   # creates the tables
+npm run dev
+```
+
+Open http://localhost:3000 and create a store to get a manager account.
+
+The camera needs HTTPS or localhost. To scan from a phone on your network, run `npm run dev:https`.
+
+## Environment variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `APP_URL` | In production | Public address used in join links and QR codes |
+| `OPENFDA_API_KEY` | No | Raises the openFDA daily lookup limit |
+| `USDA_FDC_API_KEY` | No | Turns on USDA FoodData Central lookups |
+| `TEST_DATABASE_URL` | No | Separate, disposable, migrated database for the database tests |
+
+## Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the dev server |
+| `npm run dev:https` | Start the dev server over HTTPS |
+| `npm run build` | Build for production |
+| `npm start` | Run the production build |
+| `npm run lint` | Run ESLint |
+| `npm test` | Run the tests; database tests are skipped without `TEST_DATABASE_URL` |
+| `npm run products:relookup` | Retry product lookups that failed or found nothing |
+
+## Project structure
+
+```
+app/          Routes and layouts
+actions/      Server actions, which only call lib/
+components/   UI, grouped by feature
+lib/          Database and business logic
+prisma/       Schema and migrations
+tests/        Vitest tests
+docs/         Design docs and decisions
+```
+
+## Documentation
+
+- [Authentication flow](docs/auth-flow.md)
+- [Architecture decisions](docs/decisions.md)
+- [Products and lookups](docs/product-table.md)
+- [API keys](docs/api-keys.md)
