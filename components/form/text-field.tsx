@@ -46,6 +46,7 @@ export function TextField({
   revealable = false,
   required,
   type,
+  id = field.name,
   ...props
 }: TextFieldProps) {
   const isInvalid = isFieldInvalid(field);
@@ -53,7 +54,7 @@ export function TextField({
 
   const input = (
     <Input
-      id={field.name}
+      id={id}
       name={field.name}
       value={field.state.value}
       onBlur={field.handleBlur}
@@ -68,7 +69,7 @@ export function TextField({
 
   return (
     <Field data-invalid={isInvalid} className={fieldClassName}>
-      <FieldLabel htmlFor={field.name}>
+      <FieldLabel htmlFor={id}>
         {label}
         {required && <RequiredMark />}
       </FieldLabel>
@@ -82,7 +83,7 @@ export function TextField({
             onClick={() => setIsRevealed((revealed) => !revealed)}
             aria-label={`${isRevealed ? "Hide" : "Show"} ${label.toLowerCase()}`}
             aria-pressed={isRevealed}
-            aria-controls={field.name}
+            aria-controls={id}
             className="absolute inset-y-0 right-0 h-12 w-12 text-muted-foreground"
           >
             {isRevealed ? (

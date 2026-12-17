@@ -18,7 +18,8 @@ A quick snapshot as of 2026-11-17. For how things work, see `docs/auth-flow.md` 
 - Look up the product (our database first, then Open Food Facts) and save it [`/scan`]
 - Set a pull date with quick offsets (1 week to 2 months) and shelf location [`/scan`]
 - Today, Previous (overdue) and Upcoming pull lists with counts [`/pulls`, `/pulls/previous`, `/pulls/upcoming`]
-- Mark an item Pulled or Skipped, with Undo [`/pulls`]
+- Mark an item Pulled (with how many units) or Skipped, with Undo [`/pulls`]
+- Delete a pull item, with Undo [`/pulls`, `/pulls/previous`, `/pulls/upcoming`]
 - Landing page and light/dark mode [`/`]
 
 ## Partially built
@@ -27,7 +28,6 @@ A quick snapshot as of 2026-11-17. For how things work, see `docs/auth-flow.md` 
 - Forgot PIN [`/unlock`]: tells people to ask their manager, but managers have no Reset PIN button yet.
 - Forgot password [`/manage/login`]: shows "coming soon"; no reset flow exists.
 - Product lookup [`/scan`]: only Open Food Facts; UPCitemdb is in the schema but has no provider.
-- Moderator role: exists in the database, but what moderators can do is undecided and nothing uses it.
 
 ## Not built yet
 
@@ -39,7 +39,7 @@ A quick snapshot as of 2026-11-17. For how things work, see `docs/auth-flow.md` 
 ### Should Have
 
 - Store settings: name, timezone, default lead days (planned): timezone drives every pull list and can't be changed after signup.
-- Edit or delete a pull item (suggested): today a wrong date can only be skipped, not fixed.
+- Edit a pull item (suggested): today a wrong date means deleting the item and scanning again.
 - Restore a removed member (planned): removing someone by mistake can't be undone.
 - Promote someone to manager (planned): a store has only its founding manager.
 - "No connection" message (planned): the PIN check needs the network, and staff should see why it fails.

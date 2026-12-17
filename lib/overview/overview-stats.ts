@@ -25,6 +25,7 @@ type HandledItem = {
   pullDate: string;
   gtin: string;
   name: string;
+  units: number;
 };
 
 // Handled items with the latest event that set their status; undone actions drop out, a redo counts once.
@@ -50,7 +51,13 @@ async function listHandledItems(
       userId: true,
       createdAt: true,
       pullItem: {
-        select: { gtin: true, pullDate: true, productName: true, product: { select: { name: true } } },
+        select: {
+          gtin: true,
+          pullDate: true,
+          pulledQuantity: true,
+          productName: true,
+          product: { select: { name: true } },
+        },
       },
     },
   });
@@ -70,6 +77,7 @@ async function listHandledItems(
       pullDate: dbDateToDay(event.pullItem.pullDate),
       gtin: event.pullItem.gtin,
       name: event.pullItem.productName ?? productDisplayName(null, event.pullItem.product.name),
+      units: event.pullItem.pulledQuantity ?? 0,
     });
   }
   return items;
@@ -130,7 +138,8 @@ export type TopProduct = { gtin: string; name: string; count: number };
 
 export type Activity = {
   days: ActivityDay[];
-  totals: { added: number; pulled: number; skipped: number };
+  // `units` leaves out items pulled before quantities were recorded.
+  totals: { added: number; pulled: number; skipped: number; units: number };
   // Share of handled items marked on or before their pull date; null when nothing was handled.
   onTimeRate: number | null;
   team: TeamRow[];
@@ -149,7 +158,11 @@ export async function getActivity(
 
   const [created, handled, members, lastEvents] = await Promise.all([
     db.pullItem.findMany({
-      where: { storeId, createdAt: { gte: new Date(now.getTime() - (rangeDays + 1) * DAY_MS) } },
+      where: {
+        storeId,
+        status: { not: "DELETED" },
+        createdAt: { gte: new Date(now.getTime() - (rangeDays + 1) * DAY_MS) },
+      },
       select: { createdAt: true, createdById: true },
     }),
     listHandledItems(storeId, timezone, rangeDays),
@@ -209,6 +222,7 @@ export async function getActivity(
     added: added.length,
     pulled: handled.filter((item) => item.action === "PULLED").length,
     skipped: handled.filter((item) => item.action === "SKIPPED").length,
+    units: handled.reduce((sum, item) => sum + item.units, 0),
   };
 
   return {
