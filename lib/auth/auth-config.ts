@@ -25,6 +25,8 @@ export const EMAIL_CODE_TTL_MS = 15 * MINUTE;
 export const EMAIL_CODE_RESEND_MS = 1 * MINUTE;
 /** Tries per emailed code, then a new one is needed. */
 export const MAX_EMAIL_CODE_ATTEMPTS = 5;
+/** How long an emailed password reset link works. */
+export const PASSWORD_RESET_TTL_MS = 30 * MINUTE;
 
 /**
  * Wrong PINs (or passwords) in a row before the user is locked

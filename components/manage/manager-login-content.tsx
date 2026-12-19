@@ -1,3 +1,4 @@
+import { ForgotPasswordPanel } from "@/components/manage/forgot-password-panel";
 import { ManagerLoginForm } from "@/components/manage/manager-login-form";
 import {
   Card,
@@ -6,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getEmailVerification } from "@/lib/auth/email-verification";
 import { requireManagerLogin } from "@/lib/auth/session";
 import { managerNextPath } from "@/lib/validations/manager-login.validation";
 
@@ -18,7 +20,8 @@ export async function ManagerLoginContent({
   searchParams: Promise<{ next?: string | string[] }>;
 }) {
   const next = managerNextPath((await searchParams).next);
-  await requireManagerLogin(next);
+  const { user } = await requireManagerLogin(next);
+  const verification = await getEmailVerification(user.id);
 
   return (
     <Card className="mx-auto w-full max-w-md">
@@ -31,10 +34,7 @@ export async function ManagerLoginContent({
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         <ManagerLoginForm next={next} />
-        {/* Email reset (auth-flow 4.8) isn't built yet. */}
-        <p className="text-sm text-muted-foreground">
-          Forgot your password? Password reset by email is coming soon.
-        </p>
+        <ForgotPasswordPanel verification={verification} />
       </CardContent>
     </Card>
   );

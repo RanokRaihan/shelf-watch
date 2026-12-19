@@ -65,6 +65,12 @@ export const pinSchema = z
   .string()
   .regex(new RegExp(`^\\d{${PIN_LENGTH}}$`), `PIN must be ${PIN_LENGTH} digits`);
 
+// 72 is bcrypt's limit.
+export const passwordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .max(72, "Password must be 72 characters or fewer");
+
 const registerFields = z.object({
   // Store
   storeName: z
@@ -87,10 +93,7 @@ const registerFields = z.object({
   // Optional in the schema (associates), but required for the manager.
   email: emailSchema,
   phone: phoneSchema,
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .max(72, "Password must be 72 characters or fewer"),
+  password: passwordSchema,
   confirmPassword: z.string().min(1, "Confirm your password"),
   pin: pinSchema,
   confirmPin: z.string().min(1, "Confirm your PIN"),

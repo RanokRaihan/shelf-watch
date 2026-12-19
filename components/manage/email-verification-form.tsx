@@ -38,7 +38,7 @@ function CodeForm() {
       onSubmit: verifyEmailSchema,
       onSubmitAsync: async ({ value }) => {
         const result = await verifyEmailAction(value);
-        // No result: manager access ran out and the action redirected.
+        // No result: the session ended and the action redirected.
         if (!result) return undefined;
         if (!result.ok) return onFailure(result);
         toast.success(result.message);
@@ -177,29 +177,33 @@ function ChangeEmailForm({ email, onDone }: { email: string | null; onDone: () =
 export function EmailVerificationForm({
   email,
   hasActiveCode,
+  canChangeEmail = true,
 }: {
   email: string | null;
   hasActiveCode: boolean;
+  canChangeEmail?: boolean;
 }) {
   const [isChanging, setIsChanging] = useState(false);
 
-  if (!email || isChanging) {
+  if (canChangeEmail && (!email || isChanging)) {
     return <ChangeEmailForm email={email} onDone={() => setIsChanging(false)} />;
   }
 
   return (
     <div className="flex flex-col gap-3">
       {hasActiveCode ? <CodeForm /> : null}
-      <div className="grid grid-cols-2 gap-3">
+      <div className={canChangeEmail ? "grid grid-cols-2 gap-3" : "grid"}>
         <SendCodeButton isResend={hasActiveCode} />
-        <Button
-          type="button"
-          variant="outline"
-          className="h-12 text-base"
-          onClick={() => setIsChanging(true)}
-        >
-          Change email
-        </Button>
+        {canChangeEmail ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-12 text-base"
+            onClick={() => setIsChanging(true)}
+          >
+            Change email
+          </Button>
+        ) : null}
       </div>
     </div>
   );

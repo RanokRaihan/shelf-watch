@@ -57,6 +57,7 @@ Current architecture decisions and why they were made. When a decision changes, 
 - 2026-11-09: Password sign-in at `/sign-in` is guest-only, so it always creates a new approved Device and replaces `sw_device`; the session starts with manager access. Every failure, locked included, says "Wrong username or password." with no tries-left count, and unknown users are checked against a dummy hash so timing doesn't leak.
 - 2026-11-22: Password lockout is split. `/sign-in` counts wrong passwords per user and IP in `RateLimit` (`SIGN_IN_FAILURES`: 5 per 15 min and 20 per 24 hours per pair, 100 per 24 hours per user across IPs), so nobody can keep a manager locked out from elsewhere; the User fields `failedPasswordAttempts` and `passwordLockedUntil` are unused. `/manage/login` counts on `Session.failedPasswordAttempts`, and the 5th wrong password deletes the session (back to the PIN), so nobody outside can lock a manager out of manager access.
 - 2026-12-18: Manager emails are verified with a 6-digit code typed into a card on the manager tabs, not a link: on phones a link often opens in the mail app's browser, where nobody is signed in. The card is a reminder and doesn't block the pages. Existing managers weren't backfilled as verified, so password reset can trust every `emailVerifiedAt`. Codes are bcrypt hashed, and each try is counted before the code is compared, so parallel guesses can't pass the limit.
+- 2026-12-18: Password reset uses an emailed link (auth-flow 4.8), not a code: it needs no signed-in browser. The lookup and the email run in `after()`, so neither the answer nor its timing shows whether an account exists. Links are built with `emailLinkOrigin()`, which needs `APP_URL` in production because a client can fake the Host header. A reset clears the user's wrong-password counts, which is safe because only someone with the inbox gets that far.
 - 2026-12-18: Email goes through Resend (`lib/email/send-email.ts`, 8 s timeout). In development without `RESEND_API_KEY` it prints to the server console.
 - 2026-11-08: The device and entry helpers live in `lib/auth/session.ts` (auth-flow calls it `lib/auth.ts`).
 
@@ -122,5 +123,4 @@ Current architecture decisions and why they were made. When a decision changes, 
 ## Not built yet
 
 - Restore a removed member, reset PIN, promote.
-- Password reset by email (auth-flow 4.8; only for verified emails), so `/sign-in` has no "Forgot password?" link.
 - A PWA manifest. When added, set `start_url` to `/pulls`.

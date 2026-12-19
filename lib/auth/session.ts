@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import {
   ACTIVE_TOUCH_MS,
@@ -196,6 +197,13 @@ export async function requireManagerLogin(next = "/manage"): Promise<AuthContext
   return auth;
 }
 
+/** A signed-in manager, with or without a recent password. Only for what a PIN alone may do. */
+export async function requireManagerSession(): Promise<AuthContext> {
+  const auth = await requireSession();
+  if (auth.user.role !== "MANAGER") redirect("/pulls");
+  return auth;
+}
+
 const deviceInclude = {
   user: { select: { name: true, username: true, status: true } },
   store: { select: { name: true } },
@@ -265,6 +273,11 @@ export async function getEntryRoute(): Promise<EntryRoute | null> {
 export async function requireGuest(): Promise<void> {
   const route = await getEntryRoute();
   if (route) redirect(route);
+}
+
+/** Guard for pages open to guests and signed-in people alike (password reset). Redirects nobody. */
+export async function allowAnyone(): Promise<void> {
+  await connection();
 }
 
 /**

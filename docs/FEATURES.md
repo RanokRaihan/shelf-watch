@@ -12,6 +12,7 @@ A quick snapshot as of 2026-11-17. For how things work, see `docs/auth-flow.md` 
 - Member login on a new phone (or after losing the device cookie) with username + PIN from the store QR; other phones are logged out [`/join/[token]`]
 - Manager access by password for 15 minutes, plus Lock [`/manage/login`]
 - Verify the manager's email with an emailed code, or change a mistyped one [`/manage`]
+- Reset a forgotten password with an emailed link [`/forgot-password`, `/manage/login`]
 - Log out (keeps the phone trusted) [user menu]
 - Approve, reject and remove members [`/manage/members`]
 - See a member's active sessions, sign one out, revoke a lost phone [`/manage/members/[id]`]
@@ -27,7 +28,6 @@ A quick snapshot as of 2026-11-17. For how things work, see `docs/auth-flow.md` 
 
 - Manager overview [`/manage`]: placeholder welcome text only; the dashboard isn't built.
 - Forgot PIN [`/unlock`]: tells people to ask their manager, but managers have no Reset PIN button yet.
-- Forgot password [`/manage/login`]: shows "coming soon"; no reset flow exists.
 - Product lookup [`/scan`]: only Open Food Facts; UPCitemdb is in the schema but has no provider.
 
 ## Not built yet
@@ -35,7 +35,6 @@ A quick snapshot as of 2026-11-17. For how things work, see `docs/auth-flow.md` 
 ### Must Have
 
 - Reset PIN (planned): without it, a colleague who forgets their PIN is locked out for good.
-- Password reset by email (planned): a manager who forgets their password loses all manager access.
 
 ### Should Have
 

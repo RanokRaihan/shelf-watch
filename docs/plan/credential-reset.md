@@ -1,8 +1,8 @@
 # Plan: PIN and password reset
 
-Status: proposal. Built so far: Resend sending and email verification (auth-flow 4.13). Covers `docs/auth-flow.md` 4.6 (Forgot PIN) and 4.8 (Forgot password).
+Status: proposal. Built so far: Resend sending, email verification (auth-flow 4.13) and Phase 2, password reset (4.8). Covers `docs/auth-flow.md` 4.6 (Forgot PIN) and 4.8 (Forgot password).
 
-Built in two phases. Phase 1 (PIN) can ship on its own. Phase 2 (password) can build on the Resend setup.
+Phase 1 (PIN) is what's left.
 
 ## Decisions already made
 
@@ -96,82 +96,18 @@ Rules:
 
 ## Phase 2: Password reset by email
 
-### Setup
-
-- Done: `resend`, `RESEND_API_KEY`, `EMAIL_FROM` and `sendEmail()` in `lib/email/send-email.ts`.
-- `APP_URL` becomes required in production for reset links. `appOrigin()` falls back to the `Host` header, which an attacker can set, so a reset link built from it could point to their site. The reset code calls a strict helper that throws if `APP_URL` is missing in production.
-
-### Schema change (Ranok)
-
-New model `PasswordResetToken`:
-
-- `id`, `userId` (cascade on delete), `tokenHash String @unique` (sha256, never the raw token)
-- `expiresAt` (30 minutes), `usedAt DateTime?`, `createdAt`
-- `@@index([userId])`
-
-Email required for password users: Postgres can't easily say "email required when passwordHash is set", so it's enforced in code (below), not in the schema.
-
-### Making sure every password user has an email
-
-- Register already requires an email. Make sure its schema doesn't allow an empty one.
-- Promote (4.11, not built) will require email + password together.
-- Done: a manager with no email gets an **Add your email** card on the manager tabs (auth-flow 4.13).
-
-### Flow
-
-1. "Forgot password?" links on `/sign-in` and `/manage/login`.
-   - From `/sign-in` it goes to `/forgot-password`: enter username or email.
-   - On `/manage/login` the user is known from the session, so the link is a button, **Email me a reset link**, sent to their own email. There's nothing to type and no enumeration.
-2. `requestPasswordReset`: find the user. If they exist, are ACTIVE, and have a password and a verified email:
-   - delete their unused tokens
-   - create a new token
-   - email `${APP_URL}/reset-password/${token}`
-
-   The page always shows "If an account matches, we sent a link. It works for 30 minutes."
-3. Limits: per IP (for example 5 per 15 min) and per user (3 per hour, counted even when the email isn't sent), using `RateLimit`.
-4. `/reset-password/[token]` shows a form for a new password and Confirm password.
-   - Opening the page (GET) doesn't use the token, so email scanners that open links don't burn it. Only the POST does.
-   - The page sets `Referrer-Policy: no-referrer` and calls `await connection()`, because it reads the time.
-   - An invalid, used or expired token shows "This link expired. Ask for a new one." with a link back.
-5. `resetPassword`, in one transaction:
-   - check the token is unused and not expired, and set `usedAt`
-   - save the new `passwordHash`
-   - delete all of the user's sessions, so any manager access ends
-   - delete the user's other tokens
-
-   Devices stay trusted: a forgotten password doesn't mean a stolen phone.
-6. Afterwards they're not signed in. A trusted phone goes to `/unlock`; a new browser goes to `/sign-in` with a "Password changed" toast.
-
-### Page guard
-
-`/forgot-password` and `/reset-password/[token]` are used both by guests and by signed-in managers (coming from `/manage/login`). Proposed guard: `requireGuestOrSession()`, which redirects nobody but still runs inside `Suspense` like every other guard. AGENTS.md's page protection list gets the new pages.
-
-### Code layout
-
-- `lib/email/send-email.ts`, `lib/auth/password-reset.ts`, `lib/validations/password-reset.validation.ts`, `actions/password-reset.action.ts`
-- `app/(auth)/forgot-password/page.tsx`, `app/(auth)/reset-password/[token]/page.tsx`, and matching `components/auth/*-content.tsx` / `*-form.tsx`
-- `components/manage/manager-login-content.tsx`: replace the "coming soon" line.
-
-### Tests
-
-- The token is single-use, expires at 30 minutes, and a new request makes the old token invalid.
-- Every lookup result shows the same message and goes through the same rate limit.
-- A reset deletes sessions and keeps devices.
-- Without `APP_URL` in production, the link helper throws.
+Built. See `docs/auth-flow.md` 4.8 and section 5.
 
 ---
 
 ## Docs to update when built
 
-- `docs/auth-flow.md`: rewrite 4.6 (Flows A–C), 4.7 (Forgot PIN on rejoin), 4.8 (the flow above), and the password part of section 5.
-- `docs/decisions.md`: entries for the 24h reset with the old PIN still working, the phone approval for Flow B, password→PIN sharing the `/sign-in` limits, and email required for password users. Remove both lines from "Not built yet".
-- `docs/FEATURES.md`: move Forgot PIN and Forgot password out of planned.
-- `AGENTS.md`: new env vars, the new guard and pages, and an auth gotcha for `appOrigin()` vs the strict link helper.
+- `docs/auth-flow.md`: rewrite 4.6 (Flows A–C) and 4.7 (Forgot PIN on rejoin).
+- `docs/decisions.md`: entries for the 24h reset with the old PIN still working, the phone approval for Flow B, and password→PIN sharing the `/sign-in` limits. Remove reset PIN from "Not built yet".
+- `docs/FEATURES.md`: move Forgot PIN out of planned.
 
 ## Open questions
 
 1. Flow B: add `pendingPinHash` (they set the PIN when asking), or set the PIN after approval (no extra column, but they come back to the phone)?
 2. Flow C: should a password→PIN reset also give manager access for 15 minutes, as `/sign-in` does? This plan says no.
-3. Should a successful password reset clear that user's `/sign-in` failure counters? This plan says no, so an attacker who can't read the inbox gains nothing.
-4. A "your password was changed" email after a reset. It's a security email, not a product notification, but AGENTS.md says no notifications until you say so.
-5. Are 24h (PIN reset) and 30 min (password link) the right lengths?
+3. Is 24h the right length for a PIN reset?

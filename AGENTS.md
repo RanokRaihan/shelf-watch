@@ -35,7 +35,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - Next.js 16 (App Router, TypeScript, Tailwind) with `cacheComponents` and `partialPrefetching` on. One app, no separate backend.
 - Prisma 7.10.1 (pinned) with the `@prisma/adapter-pg` driver adapter, on Postgres. The generated client is in `app/generated/prisma/` (gitignored).
 - shadcn/ui, style `base-nova`, built on `@base-ui/react`, not Radix. Toasts with `sonner`, forms with `@tanstack/react-form` + `zod`, hashing with `bcryptjs`, QR with `qrcode`, themes with `next-themes`.
-- `.env`: `DATABASE_URL`, and optional `APP_URL` (public origin for join links; set it in production), `OPENFDA_API_KEY`, `USDA_FDC_API_KEY` (product lookups), `RESEND_API_KEY` and `EMAIL_FROM` (account emails; required in production) and `TEST_DATABASE_URL`. See `.env.example`.
+- `.env`: `DATABASE_URL`, and optional `APP_URL` (public origin for join and password reset links; required in production), `OPENFDA_API_KEY`, `USDA_FDC_API_KEY` (product lookups), `RESEND_API_KEY` and `EMAIL_FROM` (account emails; required in production) and `TEST_DATABASE_URL`. See `.env.example`.
 
 ## Docs
 
@@ -53,7 +53,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 
 ## Folder layout
 
-- `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`); `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/products/[gtin]/suggest`, `/manage/*`). The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it. The product list and requests share `(tabs)/products/(list)/layout.tsx`; the edit page `products/[gtin]` sits outside it.
+- `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`, `/forgot-password`, `/reset-password/[token]`); `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/products/[gtin]/suggest`, `/manage/*`). The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it. The product list and requests share `(tabs)/products/(list)/layout.tsx`; the edit page `products/[gtin]` sits outside it.
 - `actions/`: server actions, one `"use server"` file per feature, named `<feature>.action.ts`. Never inside `app/`.
 - `components/<feature>/` (`auth/`, `pulls/`, `scan/`, `products/`, `manage/`): page sections, guards and skeletons. `components/layout/`: shared app chrome. `components/form/`: form fields shared across features. `components/ui/`: shadcn components.
 - `scripts/`: one-off Node scripts, run with `tsx` under the `react-server` condition (see `package.json`). `tests/<feature>/`: Vitest tests, `*.test.ts`.
@@ -86,8 +86,9 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 - Manager pages (`/manage/*`): `requireManager()`. Colleagues go to `/pulls`; managers without recent password access go to `/manage/login`. Pass `{ next }` to come back to the page after the password.
 - `/manage/login`: `requireManagerLogin()`. A manager who already has access goes to `/manage`.
 - Guest-only pages (`/register`, `/sign-in`, `/join/[token]`): `requireGuest()`. A session goes to `/pulls`, a trusted device to `/unlock`, a pending one to `/pending`.
+- Password reset pages (`/forgot-password`, `/reset-password/[token]`): `allowAnyone()`. Open to guests and signed-in people; redirects nobody.
 - Entry pages: `/` (`getEntryRoute()`), `/unlock` and `/pending`. They never send anyone to `/`, so a revoked device can't loop.
-- Mutations check too, since actions can be called without the page: guest-only ones call `assertGuest()`, private ones `getSession()` / `requireSession()`, manager ones `requireManager()`.
+- Mutations check too, since actions can be called without the page: guest-only ones call `assertGuest()`, private ones `getSession()` / `requireSession()`, manager ones `requireManager()`. `requireManagerSession()` skips the recent password; use it only for what a PIN alone may do (sending and checking the email code).
 - Hiding a link (like "Manage store" in the user menu) is cosmetic. The page guard is what protects it.
 
 ## Gotchas
@@ -117,6 +118,7 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 
 - `getClientIp()` trusts the first `x-forwarded-for` entry. Behind a proxy that appends to the header instead of overwriting it, a client can fake its IP and dodge the rate limits.
 - Only sha256 hashes of device and session tokens are stored; `Session.id` is the hash, so never send session ids to the client. Join link tokens are the exception: stored plain, since they're printed on the wall.
+- Links in emails use `emailLinkOrigin()`, never `appOrigin()`, which can fall back to a faked Host header.
 - Auth cookies set `secure` only in production, so phones can test over LAN http.
 - The read helpers in `lib/auth/session.ts` never set cookies, so they work in Server Components. `setAuthCookies()`, `setDeviceCookie()` and `endSession()` work only in server actions and route handlers.
 - Expired or idle sessions are deleted only on their next request. Anything that lists sessions must filter by the same rules as `getSession()`.

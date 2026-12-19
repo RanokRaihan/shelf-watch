@@ -40,7 +40,7 @@ The camera needs HTTPS or localhost. To scan from a phone on your network, run `
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
-| `APP_URL` | In production | Public address used in join links and QR codes |
+| `APP_URL` | In production | Public address used in join links, QR codes and password reset emails |
 | `RESEND_API_KEY` | In production | Sends account emails through Resend; without it, dev prints them to the console |
 | `EMAIL_FROM` | In production | Sender address, on a domain verified in Resend |
 | `OPENFDA_API_KEY` | No | Raises the openFDA daily lookup limit |

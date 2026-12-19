@@ -19,3 +19,11 @@ export async function appOrigin(): Promise<string> {
     (process.env.NODE_ENV === "production" ? "https" : "http");
   return `${proto}://${host}`;
 }
+
+/** Like `appOrigin`, for links in emails: in production it needs `APP_URL`, since a client can fake the Host header. */
+export async function emailLinkOrigin(): Promise<string> {
+  if (process.env.NODE_ENV === "production" && !process.env.APP_URL?.trim()) {
+    throw new Error("APP_URL must be set to email links");
+  }
+  return appOrigin();
+}

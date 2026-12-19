@@ -140,7 +140,16 @@ Approval exists because the QR is universal. Without it, anyone with a photo of 
 4. In the same transaction, all the user's other devices are revoked and their sessions deleted, so a member has one phone at a time.
 
 ### 4.8 Forgot password (manager)
-Standard email reset link, sent only to a verified email (4.13). Not built yet.
+For anyone with a password. The link goes only to a verified email (4.13), because a mistyped address could belong to a stranger.
+1. On `/sign-in`, "Forgot password?" opens `/forgot-password`, which asks for a username or email. It always gives the same answer, so it never reveals whether an account exists.
+2. On `/manage/login` we already know who they are, so "Forgot password?" emails the link without asking anything.
+3. The link (`/reset-password/[token]`) works once, for 30 minutes. A new link replaces the old one. Opening it doesn't use it up; saving a new password does. Only the token's hash is stored (`PasswordResetToken`, one row per user).
+4. Saving the new password deletes all the user's sessions and clears their wrong-password counts (section 5). Devices stay trusted and the PIN doesn't change. They aren't signed in: a trusted phone goes to `/unlock`, any other browser to `/sign-in`.
+5. We then email "Your password was changed".
+
+If the email isn't verified:
+- On a trusted phone, they unlock with their PIN and open `/manage/login`. "Forgot password?" first has them verify the saved email with a code, then offers the link. The email can't be changed there, or a PIN alone would be enough to take over the password.
+- With no trusted phone, or a mistyped or missing email, Ranok helps by hand: confirm who they are, correct `User.email` if needed (lowercase), set `emailVerifiedAt`, and have them use `/forgot-password`.
 
 ### 4.9 Removing a person
 1. Manager taps Remove on a user (needs manager access).
@@ -169,7 +178,7 @@ For a manager (or anyone with a password) on a browser that has no trusted devic
 ### 4.13 Verifying a manager's email
 1. After signup we email a 6-digit code. If sending fails, signup still succeeds.
 2. Until the email is verified (`emailVerifiedAt` on User), every manager page with the tab bar shows a card that can't be closed. The pages still work. Managers from before this existed see it too.
-3. The card takes the code, sends a new one, or changes a mistyped email and sends a code to the new address. All of it needs manager access. A verified email can't be changed here.
+3. The card takes the code, sends a new one, or changes a mistyped email and sends a code to the new address. Changing the email needs manager access; sending and checking a code need only a manager's session, so someone who forgot their password can still verify (4.8). A verified email can't be changed here.
 4. A code works for 15 minutes and 5 tries, only for the address it was sent to. A new code replaces the old one. Only its hash is stored (`EmailVerification`, one row per user).
 5. Sending waits 60 seconds between codes to one address, with at most 5 an hour per user and per address.
 
@@ -185,6 +194,11 @@ For a manager (or anyone with a password) on a browser that has no trusted devic
 ### Password
 - Sign in (`/sign-in`, 4.12): wrong passwords are counted per user and IP (in `RateLimit`), not on the whole account, so someone who knows a username can't lock the real user out from elsewhere. 5 wrong tries from one IP block that user on that IP for the rest of a 15-minute window, and 20 in 24 hours block it for the day. A backstop of 100 wrong tries in 24 hours across all IPs blocks the user everywhere, to stop guessing spread over many IPs. While blocked the password isn't checked, and the page shows the same "Wrong username or password." as any other failure. `failedPasswordAttempts` and `passwordLockedUntil` on User are no longer used.
 - Manager access (`/manage/login`, 4.5): counted on the Session instead (`Session.failedPasswordAttempts`), so nobody can lock a manager out of manager access from outside. After 5 wrong tries the session is deleted and they unlock with their PIN again. A correct password resets the count. It doesn't read or write the User lock fields. Wrong passwords are also counted per user across sessions: at 20 in 24 hours, manager access is refused even with the right password until old misses age out, so re-unlocking with the PIN can't reset the count.
+
+### Password reset
+- Asking for a link (4.8): 5 per IP in 15 minutes, and 3 per user in an hour. Over the user limit nothing is sent, but `/forgot-password` still gives the same answer.
+- Saving a new password: 10 per IP in 15 minutes.
+- A successful reset clears the user's wrong-password counts for `/sign-in` and `/manage/login`. Otherwise the new password would still be refused after earlier wrong tries.
 
 ### Storing secrets
 - PINs and passwords are stored only as hashes (bcrypt or argon2).
