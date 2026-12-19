@@ -41,6 +41,8 @@ The camera needs HTTPS or localhost. To scan from a phone on your network, run `
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `APP_URL` | In production | Public address used in join links and QR codes |
+| `RESEND_API_KEY` | In production | Sends account emails through Resend; without it, dev prints them to the console |
+| `EMAIL_FROM` | In production | Sender address, on a domain verified in Resend |
 | `OPENFDA_API_KEY` | No | Raises the openFDA daily lookup limit |
 | `USDA_FDC_API_KEY` | No | Turns on USDA FoodData Central lookups |
 | `TEST_DATABASE_URL` | No | Separate, disposable, migrated database for the database tests |

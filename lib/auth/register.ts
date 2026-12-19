@@ -2,6 +2,7 @@ import "server-only";
 
 import { MANAGER_TTL_MS, SESSION_TTL_MS } from "@/lib/auth/auth-config";
 import { db } from "@/lib/db";
+import { sendVerificationCode } from "@/lib/auth/email-verification";
 import { hashSecret } from "@/lib/auth/passwords";
 import { getClientIp } from "@/lib/core/client-ip";
 import { assertRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
@@ -88,9 +89,13 @@ export async function registerManager(
       },
     });
 
-    return { name: user.name, storeName: store.name };
+    return { id: user.id, name: user.name, storeName: store.name };
   });
 
   await setAuthCookies({ deviceToken, sessionToken });
-  return manager;
+  // The account exists either way; the manage card can send another code.
+  await sendVerificationCode(manager.id).catch((error) =>
+    console.error("[register] verification email failed", error),
+  );
+  return { name: manager.name, storeName: manager.storeName };
 }

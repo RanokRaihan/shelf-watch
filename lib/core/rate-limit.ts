@@ -18,6 +18,8 @@ export const RATE_LIMITS = {
   lookupStore: { limit: 120, windowMs: MINUTE },
   productSaveStore: { limit: 60, windowMs: MINUTE },
   editRequestUser: { limit: 30, windowMs: HOUR },
+  emailCodeUser: { limit: 5, windowMs: HOUR },
+  emailCodeAddress: { limit: 5, windowMs: HOUR },
 } satisfies Record<string, RateLimitRule>;
 
 // Wrong `/manage/login` passwords per user, across sessions (audit A3).

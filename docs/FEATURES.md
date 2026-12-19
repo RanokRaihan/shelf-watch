@@ -11,6 +11,7 @@ A quick snapshot as of 2026-11-17. For how things work, see `docs/auth-flow.md` 
 - Manager sign-in with password on a new browser [`/sign-in`]
 - Member login on a new phone (or after losing the device cookie) with username + PIN from the store QR; other phones are logged out [`/join/[token]`]
 - Manager access by password for 15 minutes, plus Lock [`/manage/login`]
+- Verify the manager's email with an emailed code, or change a mistyped one [`/manage`]
 - Log out (keeps the phone trusted) [user menu]
 - Approve, reject and remove members [`/manage/members`]
 - See a member's active sessions, sign one out, revoke a lost phone [`/manage/members/[id]`]

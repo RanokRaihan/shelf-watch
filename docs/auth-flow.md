@@ -96,6 +96,7 @@ A home screen app coming back from the background often shows the old page witho
 3. The store is created. This person becomes the MANAGER and is ACTIVE right away.
 4. They set a PIN for everyday work.
 5. Their phone becomes a trusted, approved device (`sw_device` is set) and a session starts.
+6. We email them a code to verify their address (4.13).
 
 ### 4.2 Manager shows the join link / QR
 1. Opens Members and taps "Invite" (`/manage/members/invite`). The app asks for the password if needed, which gives manager access.
@@ -139,7 +140,7 @@ Approval exists because the QR is universal. Without it, anyone with a photo of 
 4. In the same transaction, all the user's other devices are revoked and their sessions deleted, so a member has one phone at a time.
 
 ### 4.8 Forgot password (manager)
-Standard email reset link. This needs an email sending service set up before launch.
+Standard email reset link, sent only to a verified email (4.13). Not built yet.
 
 ### 4.9 Removing a person
 1. Manager taps Remove on a user (needs manager access).
@@ -164,6 +165,13 @@ For a manager (or anyone with a password) on a browser that has no trusted devic
 3. The user must have a password, be ACTIVE, and not be locked. Every failure shows the same message, "Wrong username or password.", so the page never reveals whether an account exists.
 4. On success a new approved Device is created for this user (`sw_device` is set, replacing any old cookie; a revoked device row left in the browser isn't touched), and a session starts with manager access, since they just typed their password.
 5. They land on `/pulls`. Next time on this browser they only need their PIN.
+
+### 4.13 Verifying a manager's email
+1. After signup we email a 6-digit code. If sending fails, signup still succeeds.
+2. Until the email is verified (`emailVerifiedAt` on User), every manager page with the tab bar shows a card that can't be closed. The pages still work. Managers from before this existed see it too.
+3. The card takes the code, sends a new one, or changes a mistyped email and sends a code to the new address. All of it needs manager access. A verified email can't be changed here.
+4. A code works for 15 minutes and 5 tries, only for the address it was sent to. A new code replaces the old one. Only its hash is stored (`EmailVerification`, one row per user).
+5. Sending waits 60 seconds between codes to one address, with at most 5 an hour per user and per address.
 
 ---
 

@@ -1,8 +1,8 @@
 # Plan: PIN and password reset
 
-Status: proposal, nothing built. Covers `docs/auth-flow.md` 4.6 (Forgot PIN) and 4.8 (Forgot password).
+Status: proposal. Built so far: Resend sending and email verification (auth-flow 4.13). Covers `docs/auth-flow.md` 4.6 (Forgot PIN) and 4.8 (Forgot password).
 
-Built in two phases. Phase 1 (PIN) can ship on its own. Phase 2 (password) waits until Resend is set up.
+Built in two phases. Phase 1 (PIN) can ship on its own. Phase 2 (password) can build on the Resend setup.
 
 ## Decisions already made
 
@@ -12,6 +12,7 @@ Built in two phases. Phase 1 (PIN) can ship on its own. Phase 2 (password) waits
 - Anyone with a password who forgets their PIN resets it themselves with their password. No other manager is needed.
 - Password reset goes by email through Resend.
 - Anyone with a password must have an email.
+- Reset links go only to a verified email (`User.emailVerifiedAt`).
 
 ---
 
@@ -97,8 +98,7 @@ Rules:
 
 ### Setup
 
-- Add `resend`. New env vars: `RESEND_API_KEY` and `EMAIL_FROM` (an address on a domain verified in Resend). Add both to `.env.example` and a short `docs/email.md` on verifying the domain.
-- `lib/email/send-email.ts`: one `sendEmail({ to, subject, text, html })` function. In development without a key, it logs the email to the console so the flow can be tested.
+- Done: `resend`, `RESEND_API_KEY`, `EMAIL_FROM` and `sendEmail()` in `lib/email/send-email.ts`.
 - `APP_URL` becomes required in production for reset links. `appOrigin()` falls back to the `Host` header, which an attacker can set, so a reset link built from it could point to their site. The reset code calls a strict helper that throws if `APP_URL` is missing in production.
 
 ### Schema change (Ranok)
@@ -115,14 +115,14 @@ Email required for password users: Postgres can't easily say "email required whe
 
 - Register already requires an email. Make sure its schema doesn't allow an empty one.
 - Promote (4.11, not built) will require email + password together.
-- Existing managers with no email: after a correct password on `/manage/login`, if `email` is null, show an **Add your email** step before continuing. It can't be skipped. The email is lowercased and unique, using the existing P2002 → field error.
+- Done: a manager with no email gets an **Add your email** card on the manager tabs (auth-flow 4.13).
 
 ### Flow
 
 1. "Forgot password?" links on `/sign-in` and `/manage/login`.
    - From `/sign-in` it goes to `/forgot-password`: enter username or email.
    - On `/manage/login` the user is known from the session, so the link is a button, **Email me a reset link**, sent to their own email. There's nothing to type and no enumeration.
-2. `requestPasswordReset`: find the user. If they exist, are ACTIVE, and have a password and an email:
+2. `requestPasswordReset`: find the user. If they exist, are ACTIVE, and have a password and a verified email:
    - delete their unused tokens
    - create a new token
    - email `${APP_URL}/reset-password/${token}`

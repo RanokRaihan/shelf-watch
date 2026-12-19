@@ -37,6 +37,7 @@ model User {
   role                   Role                 @default(ASSOCIATE)
   status                 UserStatus           @default(PENDING)
   email                  String?              @unique
+  emailVerifiedAt        DateTime?
   phone                  String               @unique
   passwordHash           String?
   pinHash                String
@@ -54,6 +55,18 @@ model User {
   sessions               Session[]
   editRequests           ProductEditRequest[] @relation("EditRequestRequestedBy")
   resolvedEditRequests   ProductEditRequest[] @relation("EditRequestResolvedBy")
+  emailVerification      EmailVerification?
+}
+
+// The one active email code of a user; a new code replaces it.
+model EmailVerification {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String // the address the code was sent to
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
 }
 
 model StoreInvite {

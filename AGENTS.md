@@ -35,7 +35,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - Next.js 16 (App Router, TypeScript, Tailwind) with `cacheComponents` and `partialPrefetching` on. One app, no separate backend.
 - Prisma 7.10.1 (pinned) with the `@prisma/adapter-pg` driver adapter, on Postgres. The generated client is in `app/generated/prisma/` (gitignored).
 - shadcn/ui, style `base-nova`, built on `@base-ui/react`, not Radix. Toasts with `sonner`, forms with `@tanstack/react-form` + `zod`, hashing with `bcryptjs`, QR with `qrcode`, themes with `next-themes`.
-- `.env`: `DATABASE_URL`, and optional `APP_URL` (public origin for join links; set it in production), `OPENFDA_API_KEY`, `USDA_FDC_API_KEY` (product lookups) and `TEST_DATABASE_URL`. See `.env.example`.
+- `.env`: `DATABASE_URL`, and optional `APP_URL` (public origin for join links; set it in production), `OPENFDA_API_KEY`, `USDA_FDC_API_KEY` (product lookups), `RESEND_API_KEY` and `EMAIL_FROM` (account emails; required in production) and `TEST_DATABASE_URL`. See `.env.example`.
 
 ## Docs
 
@@ -48,8 +48,8 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 ## Scope
 
 - Core loop (scan, set pull date, today's list) plus auth as described in `docs/auth-flow.md`.
-- No notifications until Ranok says so. Stats live only on the manager Overview (`/manage`); no tracking or third-party analytics.
-- Never create or change the Prisma schema (`prisma/schema.prisma`); Ranok owns it.
+- No notifications until Ranok says so. Account emails (like the verification code) aren't notifications. Stats live only on the manager Overview (`/manage`); no tracking or third-party analytics.
+- The database is live in production with real data. Change `prisma/schema.prisma` only when Ranok asks for it in the task. Keep changes additive (nullable or defaulted columns, new tables); never drop, rename or change a type without an approved plan. Commit the migration SQL with the change, and apply it before deploying the code that needs it.
 
 ## Folder layout
 
@@ -60,7 +60,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - `lib/`: all database and business logic, as plain functions.
   - `db.ts` (the single Prisma client; don't create another) and `utils.ts` (shadcn `cn`) stay at the root.
   - `core/`: action plumbing and app-wide server helpers (`action-result`, `safe-action`, `errors`, `app-url`).
-  - `auth/`: auth, sessions, devices and secrets. `store/`: store management (members, invites, QR). `format/`: pure display and text helpers, safe on client and server. `barcode/`: GTIN parsing (pure). `products/`: products, re-lookup, and the third-party provider chain (`lookup/`, limits in `lookup-config.ts`). `pulls/`: pull items and date math (`pull-dates.ts` is pure). `overview/`: manager Overview stats. `validations/`: Zod schemas, named `<feature>.validation.ts`.
+  - `auth/`: auth, sessions, devices and secrets. `store/`: store management (members, invites, QR). `format/`: pure display and text helpers, safe on client and server. `barcode/`: GTIN parsing (pure). `products/`: products, re-lookup, and the third-party provider chain (`lookup/`, limits in `lookup-config.ts`). `pulls/`: pull items and date math (`pull-dates.ts` is pure). `overview/`: manager Overview stats. `email/`: sending email (Resend). `validations/`: Zod schemas, named `<feature>.validation.ts`.
   - A new feature gets its own folder (for example `lib/pulls/pull-items.ts`).
   - Import with the full path (`@/lib/auth/session`). No barrel `index.ts` files.
 

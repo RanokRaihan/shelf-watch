@@ -1,4 +1,7 @@
+import { Suspense } from "react";
+
 import { AppMain } from "@/components/layout/app-main";
+import { EmailVerificationCard } from "@/components/manage/email-verification-card";
 import { ManageNav } from "@/components/manage/manage-nav";
 
 // Manager pages with the tab bar (`/manage`, `/manage/members`). Not
@@ -7,7 +10,12 @@ export default function ManageTabsLayout({ children }: { children: React.ReactNo
   return (
     <>
       <ManageNav />
-      <AppMain>{children}</AppMain>
+      <AppMain>
+        <Suspense fallback={null}>
+          <EmailVerificationCard />
+        </Suspense>
+        {children}
+      </AppMain>
     </>
   );
 }

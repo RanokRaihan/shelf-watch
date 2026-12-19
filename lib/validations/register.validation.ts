@@ -45,6 +45,14 @@ export const phoneSchema = z
   })
   .pipe(z.string().regex(US_E164, "Enter a valid US phone number"));
 
+// Lowercased so the unique index on `User.email` is case-insensitive.
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, "Enter your email")
+  .pipe(z.email("Enter a valid email address"));
+
 // A person's display name. Shared with the join form.
 export const nameSchema = z
   .string()
@@ -77,13 +85,7 @@ const registerFields = z.object({
   name: nameSchema,
   username: usernameSchema,
   // Optional in the schema (associates), but required for the manager.
-  // Lowercased so the unique index on `User.email` is case-insensitive.
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .min(1, "Enter your email")
-    .pipe(z.email("Enter a valid email address")),
+  email: emailSchema,
   phone: phoneSchema,
   password: z
     .string()
