@@ -12,6 +12,7 @@ import { AppError } from "@/lib/core/errors";
 import { assertRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email/send-email";
+import { verificationEmail } from "@/lib/email/verification-email";
 import { EMAIL_CODE_LENGTH } from "@/lib/validations/email-verification.validation";
 
 const ALREADY_VERIFIED = "Your email is already verified.";
@@ -73,14 +74,8 @@ async function issueCode(userId: string, email: string): Promise<boolean> {
   });
 
   const minutes = EMAIL_CODE_TTL_MS / 60_000;
-  const ignore = "If you didn't ask for this, you can ignore this email.";
   try {
-    await sendEmail({
-      to: email,
-      subject: "Your ShelfWatch verification code",
-      text: `Your ShelfWatch code is ${code}. It works for ${minutes} minutes.\n\n${ignore}`,
-      html: `<p>Your ShelfWatch code is:</p><p style="font-size:28px;font-weight:bold;letter-spacing:4px">${code}</p><p>It works for ${minutes} minutes.</p><p>${ignore}</p>`,
-    });
+    await sendEmail({ to: email, ...verificationEmail({ code, minutes }) });
     return true;
   } catch (error) {
     console.error("[email-verification] send failed", error);
