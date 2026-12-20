@@ -4,28 +4,13 @@ import { MANAGER_TTL_MS, SESSION_TTL_MS } from "@/lib/auth/auth-config";
 import { db } from "@/lib/db";
 import { getClientIp } from "@/lib/core/client-ip";
 import { AppError } from "@/lib/core/errors";
-import {
-  assertRateLimit,
-  hitRateLimit,
-  hitRollingLimit,
-  isOverRateLimit,
-  isOverRollingLimit,
-  RATE_LIMITS,
-  SIGN_IN_FAILURES,
-} from "@/lib/core/rate-limit";
-import { hashSecret, verifySecret } from "@/lib/auth/passwords";
+import { assertRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
+import { checkPassword } from "@/lib/auth/password-check";
 import { assertGuest, setAuthCookies } from "@/lib/auth/session";
 import { hashToken, newToken } from "@/lib/auth/tokens";
 import type { SignInValues } from "@/lib/validations/sign-in.validation";
 
 const WRONG = "Wrong username or password.";
-
-// Checked when there's no real hash, so every failure takes about as long.
-let dummyHash: Promise<string> | undefined;
-function getDummyHash() {
-  dummyHash ??= hashSecret("shelfwatch-dummy-password");
-  return dummyHash;
-}
 
 // Password sign-in on a new browser (docs/auth-flow.md 4.12); every failure throws the same error.
 export async function signInWithPassword({
@@ -46,32 +31,9 @@ export async function signInWithPassword({
     },
   });
 
-  const keys = user && {
-    pair: `sign-in-fail:user:${user.id}:ip:${ip}`,
-    pairDaily: `sign-in-fail-daily:user:${user.id}:ip:${ip}`,
-    user: `sign-in-fail:user:${user.id}`,
-  };
-  const blocked =
-    !!keys &&
-    (
-      await Promise.all([
-        isOverRateLimit(keys.pair, SIGN_IN_FAILURES.pair),
-        isOverRollingLimit(keys.pairDaily, SIGN_IN_FAILURES.pairDaily),
-        isOverRollingLimit(keys.user, SIGN_IN_FAILURES.user),
-      ])
-    ).some(Boolean);
-
-  if (!user || !keys || !user.passwordHash || user.status !== "ACTIVE" || blocked) {
-    await verifySecret(password, await getDummyHash());
-    throw new AppError("UNAUTHENTICATED", WRONG);
-  }
-
-  if (!(await verifySecret(password, user.passwordHash))) {
-    await Promise.all([
-      hitRateLimit(keys.pair, SIGN_IN_FAILURES.pair),
-      hitRollingLimit(keys.pairDaily, SIGN_IN_FAILURES.pairDaily),
-      hitRollingLimit(keys.user, SIGN_IN_FAILURES.user),
-    ]);
+  const passwordHash = user?.status === "ACTIVE" ? user.passwordHash : null;
+  const account = user && passwordHash ? { id: user.id, passwordHash } : null;
+  if (!(await checkPassword(account, password, ip)) || !user) {
     throw new AppError("UNAUTHENTICATED", WRONG);
   }
 

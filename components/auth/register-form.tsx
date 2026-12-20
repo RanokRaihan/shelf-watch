@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { registerAction } from "@/actions/register.action";
+import { TermsNotice } from "@/components/auth/terms-notice";
 import {
   TextField,
   isFieldInvalid,
@@ -312,6 +313,7 @@ export function RegisterForm() {
             {typeof formError === "string" && (
               <FieldError className="text-base">{formError}</FieldError>
             )}
+            <TermsNotice buttonLabel="Create account" />
             <Button
               type="submit"
               disabled={isSubmitting}

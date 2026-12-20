@@ -154,7 +154,7 @@ type LockedMember = { id: string; name: string; role: Role; status: UserStatus }
 
 // Locks the target's row for the rest of the transaction, so an Approve and a
 // Reject (or two managers) on the same person can't both go through.
-async function lockMember(
+export async function lockMember(
   tx: Tx,
   storeId: string,
   targetId: string,
@@ -239,6 +239,7 @@ export async function removeMember(
     }
     const now = new Date();
     await tx.user.update({ where: { id: member.id }, data: { status: "DISABLED" } });
+    await tx.pinResetRequest.deleteMany({ where: { userId: member.id } });
     await tx.session.deleteMany({ where: { userId: member.id } });
     await tx.device.updateMany({
       where: { userId: member.id, revokedAt: null },
@@ -311,6 +312,10 @@ export async function revokeMemberDevice(
     }
     await tx.device.update({ where: { id: device.id }, data: { revokedAt: new Date() } });
     await tx.session.deleteMany({ where: { deviceId: device.id } });
+    // A request from a trusted phone may have come from this one.
+    await tx.pinResetRequest.deleteMany({
+      where: { userId: member.id, newDeviceTokenHash: null },
+    });
     return { name: member.name, deviceLabel: device.label };
   });
 }

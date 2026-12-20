@@ -53,9 +53,10 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 
 ## Folder layout
 
-- `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`, `/forgot-password`, `/reset-password/[token]`); `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/products/[gtin]/suggest`, `/manage/*`). The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it. The product list and requests share `(tabs)/products/(list)/layout.tsx`; the edit page `products/[gtin]` sits outside it.
+- `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`, `/forgot-password`, `/reset-password/[token]`); `(legal)/` holds `/terms` and `/privacy`; `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/products/[gtin]/suggest`, `/manage/*`). The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it. The product list and requests share `(tabs)/products/(list)/layout.tsx`; the edit page `products/[gtin]` sits outside it.
+- `content/`: the Terms and Privacy text, in Markdown. Keep it true when what we collect, store or share changes, and update its date.
 - `actions/`: server actions, one `"use server"` file per feature, named `<feature>.action.ts`. Never inside `app/`.
-- `components/<feature>/` (`auth/`, `pulls/`, `scan/`, `products/`, `manage/`): page sections, guards and skeletons. `components/layout/`: shared app chrome. `components/form/`: form fields shared across features. `components/ui/`: shadcn components.
+- `components/<feature>/` (`auth/`, `pulls/`, `scan/`, `products/`, `manage/`, `legal/`): page sections, guards and skeletons. `components/layout/`: shared app chrome. `components/form/`: form fields shared across features. `components/ui/`: shadcn components.
 - `scripts/`: one-off Node scripts, run with `tsx` under the `react-server` condition (see `package.json`). `tests/<feature>/`: Vitest tests, `*.test.ts`.
 - `lib/`: all database and business logic, as plain functions.
   - `db.ts` (the single Prisma client; don't create another) and `utils.ts` (shadcn `cn`) stay at the root.
@@ -87,6 +88,7 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 - `/manage/login`: `requireManagerLogin()`. A manager who already has access goes to `/manage`.
 - Guest-only pages (`/register`, `/sign-in`, `/join/[token]`): `requireGuest()`. A session goes to `/pulls`, a trusted device to `/unlock`, a pending one to `/pending`.
 - Password reset pages (`/forgot-password`, `/reset-password/[token]`): `allowAnyone()`. Open to guests and signed-in people; redirects nobody.
+- Legal pages (`/terms`, `/privacy`): no guard. They're static and open to everyone.
 - Entry pages: `/` (`getEntryRoute()`), `/unlock` and `/pending`. They never send anyone to `/`, so a revoked device can't loop.
 - Mutations check too, since actions can be called without the page: guest-only ones call `assertGuest()`, private ones `getSession()` / `requireSession()`, manager ones `requireManager()`. `requireManagerSession()` skips the recent password; use it only for what a PIN alone may do (sending and checking the email code).
 - Hiding a link (like "Manage store" in the user menu) is cosmetic. The page guard is what protects it.

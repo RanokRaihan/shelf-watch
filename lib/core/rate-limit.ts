@@ -23,6 +23,10 @@ export const RATE_LIMITS = {
   passwordResetIp: { limit: 5, windowMs: 15 * MINUTE },
   passwordResetUser: { limit: 3, windowMs: HOUR },
   passwordResetSaveIp: { limit: 10, windowMs: 15 * MINUTE },
+  pinResetUser: { limit: 5, windowMs: HOUR },
+  pinResetIp: { limit: 10, windowMs: 15 * MINUTE },
+  pinResetToken: { limit: 30, windowMs: HOUR },
+  pinResetNewPhone: { limit: 5, windowMs: HOUR },
 } satisfies Record<string, RateLimitRule>;
 
 // Wrong `/manage/login` passwords per user, across sessions (audit A3).

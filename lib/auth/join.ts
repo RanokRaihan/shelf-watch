@@ -29,13 +29,13 @@ export type JoinedColleague = { storeName: string };
 const TOO_MANY_PENDING =
   "This store has too many join requests waiting. Ask your manager to approve them first.";
 
-const INVALID_LINK =
+export const INVALID_LINK =
   "This join link doesn't work anymore. Ask your manager for the store's current QR code.";
 
 type Db = Prisma.TransactionClient | typeof db;
 
 // The store of an active join link (not revoked, not expired), or null.
-async function findActiveInvite(client: Db, token: string) {
+export async function findActiveInvite(client: Db, token: string) {
   if (!joinTokenSchema.safeParse(token).success) return null;
   const now = new Date();
   return client.storeInvite.findFirst({
@@ -170,6 +170,7 @@ export async function rejoinStore(values: RejoinValues): Promise<void> {
       where: { id: user.id },
       data: { failedPinAttempts: 0, lockedUntil: null },
     });
+    await tx.pinResetRequest.deleteMany({ where: { userId: user.id } });
     // One phone per member: the old device tokens stop working right away.
     await tx.session.deleteMany({ where: { userId: user.id } });
     await tx.device.updateMany({

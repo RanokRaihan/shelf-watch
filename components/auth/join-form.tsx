@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { joinAction } from "@/actions/join.action";
+import { TermsNotice } from "@/components/auth/terms-notice";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -155,6 +156,7 @@ export function JoinForm({ token }: { token: string }) {
             {typeof formError === "string" && (
               <FieldError className="text-base">{formError}</FieldError>
             )}
+            <TermsNotice buttonLabel="Request to join" />
             <Button
               type="submit"
               disabled={isSubmitting}

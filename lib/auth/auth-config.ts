@@ -27,6 +27,8 @@ export const EMAIL_CODE_RESEND_MS = 1 * MINUTE;
 export const MAX_EMAIL_CODE_ATTEMPTS = 5;
 /** How long an emailed password reset link works. */
 export const PASSWORD_RESET_TTL_MS = 30 * MINUTE;
+/** How long a PIN reset request waits for a manager. */
+export const PIN_RESET_TTL_MS = 1 * DAY;
 
 /**
  * Wrong PINs (or passwords) in a row before the user is locked

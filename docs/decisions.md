@@ -58,6 +58,9 @@ Current architecture decisions and why they were made. When a decision changes, 
 - 2026-11-22: Password lockout is split. `/sign-in` counts wrong passwords per user and IP in `RateLimit` (`SIGN_IN_FAILURES`: 5 per 15 min and 20 per 24 hours per pair, 100 per 24 hours per user across IPs), so nobody can keep a manager locked out from elsewhere; the User fields `failedPasswordAttempts` and `passwordLockedUntil` are unused. `/manage/login` counts on `Session.failedPasswordAttempts`, and the 5th wrong password deletes the session (back to the PIN), so nobody outside can lock a manager out of manager access.
 - 2026-12-18: Manager emails are verified with a 6-digit code typed into a card on the manager tabs, not a link: on phones a link often opens in the mail app's browser, where nobody is signed in. The card is a reminder and doesn't block the pages. Existing managers weren't backfilled as verified, so password reset can trust every `emailVerifiedAt`. Codes are bcrypt hashed, and each try is counted before the code is compared, so parallel guesses can't pass the limit.
 - 2026-12-18: Password reset uses an emailed link (auth-flow 4.8), not a code: it needs no signed-in browser. The lookup and the email run in `after()`, so neither the answer nor its timing shows whether an account exists. Links are built with `emailLinkOrigin()`, which needs `APP_URL` in production because a client can fake the Host header. A reset clears the user's wrong-password counts, which is safe because only someone with the inbox gets that far.
+- 2026-12-19: Forgot PIN (auth-flow 4.6): the colleague asks and a manager approves, instead of the manager starting it. The new PIN is hashed into `PinResetRequest` when they ask and moves to `User.pinHash` on approval, so one approval finishes it, with or without a trusted phone. The manager types a 4-digit code from the colleague's phone, because anyone with the wall QR and a username can send a request. The code never reaches the manager's browser.
+- 2026-12-19: A PIN reset through the QR creates no `Device` until approval (its token hash waits on the request). The phone looks like any guest, so neither the answer, its timing (`after()`) nor later visits show whether a username exists.
+- 2026-12-19: Managers reset their PIN with their password on a trusted phone, sharing the `/sign-in` wrong-password limits (`lib/auth/password-check.ts`). It doesn't give manager access.
 - 2026-12-18: Email goes through Resend (`lib/email/send-email.ts`, 8 s timeout). In development without `RESEND_API_KEY` it prints to the server console.
 - 2026-11-08: The device and entry helpers live in `lib/auth/session.ts` (auth-flow calls it `lib/auth.ts`).
 
@@ -120,7 +123,11 @@ Current architecture decisions and why they were made. When a decision changes, 
 - 2026-11-22: The manager tab is Products (`/manage/products`), which replaced Requests. Its sub-tabs are All products and Requests (`/manage/products/requests`, with the pending count). Both sit in the `products/(list)/` route group, whose layout adds the title and sub-tabs, so the edit page at `/manage/products/[gtin]` has neither. The Products tab badge is the pending request count.
 - 2026-11-22: The list shows the 50 most recently scanned products (`lastScannedAt`, then `updatedAt`), with search (`?q=`: store or shared name, brand, item number, barcode digits) and filters (`?filter=no-location|no-name`, matching the Overview counts). The search is a GET `next/form`. The edit page's Back goes to Requests with `?request=`, to Scan with `?from=scan` (set by the scanner's Edit link), and otherwise to Products.
 
+## Legal pages
+
+- 2026-12-20: The Terms and Privacy text lives in `content/*.md` and is rendered at build time with `react-markdown`, so there's no MDX setup in `next.config.ts`. The register and join forms say that submitting accepts them. Acceptance isn't stored.
+
 ## Not built yet
 
-- Restore a removed member, reset PIN, promote.
+- Restore a removed member, promote.
 - A PWA manifest. When added, set `start_url` to `/pulls`.

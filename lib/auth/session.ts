@@ -205,7 +205,15 @@ export async function requireManagerSession(): Promise<AuthContext> {
 }
 
 const deviceInclude = {
-  user: { select: { name: true, username: true, status: true } },
+  user: {
+    select: {
+      name: true,
+      username: true,
+      status: true,
+      role: true,
+      pinResetRequest: { select: { code: true, expiresAt: true, newDeviceTokenHash: true } },
+    },
+  },
   store: { select: { name: true } },
 } as const;
 
@@ -218,7 +226,12 @@ export type DeviceState =
   | { state: "none" }
   | { state: "revoked" }
   | ({ state: "pending" } & DeviceOwner)
-  | ({ state: "trusted" } & DeviceOwner);
+  | ({
+      state: "trusted";
+      isManager: boolean;
+      /** Code of a PIN reset this phone asked for, while it waits for a manager. */
+      pinResetCode: string | null;
+    } & DeviceOwner);
 
 /**
  * What the `sw_device` cookie says about this phone. Read only: doesn't set
@@ -247,7 +260,15 @@ export async function getDevice(): Promise<DeviceState> {
   if (!device.approvedAt || user.status === "PENDING") {
     return { state: "pending", ...owner };
   }
-  return { state: "trusted", ...owner };
+  const request = user.pinResetRequest;
+  const isWaiting =
+    !!request && !request.newDeviceTokenHash && request.expiresAt.getTime() > Date.now();
+  return {
+    state: "trusted",
+    isManager: user.role === "MANAGER",
+    pinResetCode: isWaiting ? request.code : null,
+    ...owner,
+  };
 }
 
 export type EntryRoute = "/pulls" | "/unlock" | "/pending";

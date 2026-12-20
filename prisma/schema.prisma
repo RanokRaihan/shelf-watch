@@ -57,6 +57,7 @@ model User {
   resolvedEditRequests   ProductEditRequest[] @relation("EditRequestResolvedBy")
   emailVerification      EmailVerification?
   passwordResetToken     PasswordResetToken?
+  pinResetRequest        PinResetRequest?
 }
 
 // The one active email code of a user; a new code replaces it.
@@ -77,6 +78,17 @@ model PasswordResetToken {
   tokenHash String   @unique // sha256 of the token in the link
   expiresAt DateTime
   createdAt DateTime @default(now())
+}
+
+// The one open PIN reset request of a user; approving or rejecting it deletes the row.
+model PinResetRequest {
+  userId             String   @id
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pinHash            String // becomes User.pinHash on approval
+  code               String // 4 digits shown on the colleague's phone; the manager types it to approve
+  newDeviceTokenHash String?  @unique // null = asked from a trusted phone
+  expiresAt          DateTime
+  createdAt          DateTime @default(now())
 }
 
 model StoreInvite {

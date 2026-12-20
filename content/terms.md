@@ -1,0 +1,55 @@
+# Terms and Conditions
+
+Last updated: December 20, 2026
+
+These terms cover your use of ShelfWatch, a tool that helps store teams track when products need to come off the shelf. ShelfWatch is run by Ranok Raihan (ranokLab), referred to below as "we" or "us".
+
+By creating a store, asking to join one, or using ShelfWatch, you agree to these terms. If you don't agree, please don't use it. If you create a store for a business, you confirm that you're allowed to do so.
+
+## Your account
+
+- Give accurate information and keep it up to date.
+- Keep your PIN and password private, and don't share your account.
+- You're responsible for what happens under your account. Tell your manager right away if you lose your phone or think someone else has used your account.
+
+## Stores and managers
+
+The person who creates a store is its manager. Managers can approve, reject and remove members, see members' contact details and activity, and sign members' phones out. Managers are responsible for who they let into their store.
+
+## Acceptable use
+
+Don't use ShelfWatch to break the law, get into accounts or stores that aren't yours, disrupt or overload the service, or enter content you have no right to share.
+
+## Your content
+
+The information you and your team enter stays yours. You allow us to store and use it as needed to run ShelfWatch. If you suggest or enter product details, we may use them to run and improve the service.
+
+## Always check the product
+
+ShelfWatch is a reminder tool. Pull dates are entered by people, and product details may come from outside databases, so either can be wrong, missing or out of date.
+
+**Always check the date and condition of the product itself.** Your store is responsible for what it sells and for following food safety, product safety and other laws.
+
+## No warranty
+
+ShelfWatch is provided "as is" and "as available", without warranties of any kind, express or implied, to the fullest extent the law allows. We don't promise that it will always be available, accurate or free of errors.
+
+## Limitation of liability
+
+To the fullest extent the law allows, we aren't liable for any indirect, incidental, special or consequential damages, or for lost profits, lost data, spoiled or expired products, fines or claims that result from using ShelfWatch or being unable to use it.
+
+## Ending your use
+
+You can stop using ShelfWatch at any time and ask us to delete your account. We may suspend or close accounts that break these terms or put the service or other people at risk. We may also change or stop the service.
+
+## Changes to these terms
+
+We may update these terms. The date at the top shows the latest version. If you keep using ShelfWatch after a change, you accept the new terms.
+
+## Governing law
+
+These terms are governed by the laws of Pennsylvania, USA.
+
+## Contact
+
+Questions about these terms? Reach us through [ranokraihan.com](https://ranokraihan.com). Our [Privacy Policy](/privacy) explains how we handle your information.

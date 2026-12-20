@@ -57,27 +57,33 @@ function buildBars() {
 
 const barcode = buildBars();
 
+function BarcodeBars() {
+  return (
+    <svg
+      className="size-full"
+      viewBox={`0 0 ${barcode.total} 10`}
+      preserveAspectRatio="none"
+    >
+      {barcode.bars.map((bar) => (
+        <rect
+          key={bar.x}
+          x={bar.x}
+          width={bar.width}
+          height="10"
+          fill="currentColor"
+        />
+      ))}
+    </svg>
+  );
+}
+
 function Barcode() {
   return (
     <div
       className="relative h-20 overflow-hidden text-foreground/20 sm:h-28 lg:h-32"
       aria-hidden="true"
     >
-      <svg
-        className="size-full"
-        viewBox={`0 0 ${barcode.total} 10`}
-        preserveAspectRatio="none"
-      >
-        {barcode.bars.map((bar) => (
-          <rect
-            key={bar.x}
-            x={bar.x}
-            width={bar.width}
-            height="10"
-            fill="currentColor"
-          />
-        ))}
-      </svg>
+      <BarcodeBars />
       {/* The one animated moment: a scan line crosses the barcode once on load. */}
       <span className="absolute inset-0 border-r-4 border-primary opacity-0 duration-1900 ease-in-out animate-in fill-mode-backwards delay-300 fade-in-100 slide-in-from-left-full motion-reduce:hidden" />
     </div>
@@ -95,6 +101,64 @@ function Wordmark() {
       <ScanBarcode className="size-7" aria-hidden="true" />
       ShelfWatch
     </span>
+  );
+}
+
+const FOOTER_LINKS = [
+  { href: "/register", label: "Create your store" },
+  { href: "/sign-in", label: "Sign in" },
+  { href: "/terms", label: "Terms and Conditions" },
+  { href: "/privacy", label: "Privacy Policy" },
+];
+
+// The credit sits where the barcode digits go.
+function SiteFooter() {
+  return (
+    <footer className="bg-card text-card-foreground">
+      <div
+        className={cn(
+          CONTAINER,
+          "grid gap-8 py-10 sm:py-12 md:grid-cols-[1fr_auto] md:gap-12",
+        )}
+      >
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
+          <div>
+            <Wordmark />
+            <p className="mt-2 text-base text-muted-foreground">
+              Know what to pull today.
+            </p>
+          </div>
+          <nav aria-label="Footer">
+            <ul className="grid gap-x-8 sm:grid-cols-2">
+              {FOOTER_LINKS.map(({ href, label }) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    className="inline-flex min-h-11 items-center text-base font-semibold underline-offset-4 hover:underline"
+                  >
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+        <div className="flex w-fit flex-col items-center justify-center">
+          <div className="h-14 w-52" aria-hidden="true">
+            <BarcodeBars />
+          </div>
+          <p className="font-mono text-sm tracking-[0.2em] text-muted-foreground">
+            by{" "}
+            <a
+              href="https://ranokraihan.com"
+              className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4"
+            >
+              ranokLab
+            </a>
+          </p>
+        </div>
+      </div>
+    </footer>
   );
 }
 
@@ -353,11 +417,7 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="text-muted-foreground">
-        <p className={cn(CONTAINER, "py-8 text-base")}>
-          A personal project by Ranok Raihan
-        </p>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

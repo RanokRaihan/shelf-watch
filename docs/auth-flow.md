@@ -123,21 +123,37 @@ Approval exists because the QR is universal. Without it, anyone with a photo of 
 
 ### 4.5 Manager action
 1. Manager is using the app normally with their PIN.
-2. Taps Settings, Approve, Remove, Reset PIN, or anything else manager-only.
+2. Taps Settings, Approve, Remove, or anything else manager-only.
 3. If `managerUntil` is empty or in the past, they see the password screen.
 4. Correct password sets `managerUntil` to now + 15 minutes, and they go back to where they were.
 5. After 15 minutes they are still signed in, just without manager access.
 
 ### 4.6 Forgot PIN
-1. Colleague asks the manager.
-2. Manager taps "Reset PIN" on that person (needs manager access).
-3. Next time the colleague opens the app on their trusted phone, they are asked to set a new PIN. The trusted device proves who they are, so no temporary PIN is needed.
+The person chooses their new PIN themselves, so nobody else ever knows it. The old PIN works until the new one takes over. A request (`PinResetRequest`, one per user) lasts 24 hours.
+
+**Colleague on their trusted phone**
+1. On `/unlock`, "Forgot your PIN?" asks for a new PIN (entered twice).
+2. The phone shows a 4-digit code and waits. They can cancel, or go back and use the old PIN.
+3. The manager sees the request on Members, taps Approve (needs manager access) and types the code from the colleague's phone. The code is never shown to the manager, so approving means looking at the right phone.
+4. The new PIN starts working, the PIN lockout is cleared and their sessions end. They unlock with the new PIN.
+
+**Colleague with no trusted phone**
+1. They scan the store QR, tap "Log in", then "Forgot PIN?", and enter their username and a new PIN (entered twice).
+2. The phone shows a code for every username, real or not, so the QR can't be used to find usernames.
+3. The manager approves as above; the request is marked "New phone". In the same transaction this phone becomes trusted and all their other phones are revoked.
+
+**Manager**
+1. On their trusted phone, "Forgot your PIN?" asks for their password and a new PIN. No other manager is needed.
+2. They're signed in without manager access. With no trusted phone, they use `/sign-in` (4.12) first.
+
+A request is dropped when the person unlocks or logs in with their old PIN, when a manager rejects it or removes the person, and, if it came from a trusted phone, when one of their phones is revoked. A request through the QR can't replace an open one from a trusted phone.
 
 ### 4.7 New phone (or lost device cookie)
 1. Colleague scans the store QR on the phone, taps "Log in" and enters their existing username and PIN.
 2. The user must belong to the link's store and be ACTIVE. Every failure shows "Wrong username or PIN."; wrong PINs count toward the PIN lockout.
 3. No approval: the user was already approved. A new approved Device is created and a session starts.
 4. In the same transaction, all the user's other devices are revoked and their sessions deleted, so a member has one phone at a time.
+5. If they forgot their PIN, "Forgot PIN?" on the same page starts a reset (4.6).
 
 ### 4.8 Forgot password (manager)
 For anyone with a password. The link goes only to a verified email (4.13), because a mistyped address could belong to a stranger.
@@ -189,11 +205,15 @@ For a manager (or anyone with a password) on a browser that has no trusted devic
 ### PIN
 - Wrong PIN attempts are counted on the server (`failedPinAttempts` on User). Never trust a count kept in the browser.
 - After 5 wrong tries, lock that user with `lockedUntil`. The lock gets longer each time: about 1 minute, then 5, then 15.
-- A correct PIN resets the count.
+- A correct PIN resets the count. So does an approved PIN reset (4.6).
 
 ### Password
 - Sign in (`/sign-in`, 4.12): wrong passwords are counted per user and IP (in `RateLimit`), not on the whole account, so someone who knows a username can't lock the real user out from elsewhere. 5 wrong tries from one IP block that user on that IP for the rest of a 15-minute window, and 20 in 24 hours block it for the day. A backstop of 100 wrong tries in 24 hours across all IPs blocks the user everywhere, to stop guessing spread over many IPs. While blocked the password isn't checked, and the page shows the same "Wrong username or password." as any other failure. `failedPasswordAttempts` and `passwordLockedUntil` on User are no longer used.
 - Manager access (`/manage/login`, 4.5): counted on the Session instead (`Session.failedPasswordAttempts`), so nobody can lock a manager out of manager access from outside. After 5 wrong tries the session is deleted and they unlock with their PIN again. A correct password resets the count. It doesn't read or write the User lock fields. Wrong passwords are also counted per user across sessions: at 20 in 24 hours, manager access is refused even with the right password until old misses age out, so re-unlocking with the PIN can't reset the count.
+
+### PIN reset
+- Asking (4.6): 5 per user in an hour from a trusted phone. Through the QR: 10 per IP in 15 minutes and 30 per join link in an hour, plus 5 per user in an hour. Over that last limit nothing is saved, but the phone still shows a code.
+- Resetting the PIN with a password shares its wrong-password counts with `/sign-in`, so it gives no extra guesses.
 
 ### Password reset
 - Asking for a link (4.8): 5 per IP in 15 minutes, and 3 per user in an hour. Over the user limit nothing is sent, but `/forgot-password` still gives the same answer.

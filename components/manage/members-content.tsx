@@ -3,9 +3,11 @@ import Link from "next/link";
 
 import { MemberRow } from "@/components/manage/member-row";
 import { PendingMembers } from "@/components/manage/pending-members";
+import { PinResets } from "@/components/manage/pin-resets";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { listMembers, type MemberSummary } from "@/lib/store/members";
+import { listPinResets } from "@/lib/store/pin-resets";
 import { timeAgo } from "@/lib/format/relative-time";
 import { requireManager } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
@@ -47,7 +49,10 @@ function MemberSection({
 // render it inside Suspense.
 export async function MembersContent() {
   const { user } = await requireManager();
-  const { pending, active, removed } = await listMembers(user.storeId);
+  const [{ pending, active, removed }, pinResets] = await Promise.all([
+    listMembers(user.storeId),
+    listPinResets(user.storeId),
+  ]);
   const now = new Date();
 
   return (
@@ -70,6 +75,13 @@ export async function MembersContent() {
           name: m.name,
           username: m.username,
           requestedAgo: timeAgo(m.createdAt, now),
+        }))}
+      />
+
+      <PinResets
+        requests={pinResets.map(({ createdAt, ...request }) => ({
+          ...request,
+          requestedAgo: timeAgo(createdAt, now),
         }))}
       />
 
