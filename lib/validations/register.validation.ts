@@ -71,6 +71,15 @@ export const passwordSchema = z
   .min(8, "Password must be at least 8 characters")
   .max(72, "Password must be 72 characters or fewer");
 
+// Shared with the join form.
+export const acceptTermsSchema = z
+  .boolean()
+  .refine((accepted) => accepted, "Agree to the Terms and Conditions to continue");
+
+export const acceptPrivacySchema = z
+  .boolean()
+  .refine((accepted) => accepted, "Acknowledge the Privacy Policy to continue");
+
 const registerFields = z.object({
   // Store
   storeName: z
@@ -97,6 +106,8 @@ const registerFields = z.object({
   confirmPassword: z.string().min(1, "Confirm your password"),
   pin: pinSchema,
   confirmPin: z.string().min(1, "Confirm your PIN"),
+  acceptTerms: acceptTermsSchema,
+  acceptPrivacy: acceptPrivacySchema,
 });
 
 // Also checked on the server, since the action validates with this schema.

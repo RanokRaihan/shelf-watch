@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import {
+  acceptPrivacySchema,
+  acceptTermsSchema,
   nameSchema,
   phoneSchema,
   pinSchema,
@@ -20,6 +22,8 @@ const joinFields = z.object({
   phone: phoneSchema,
   pin: pinSchema,
   confirmPin: z.string().min(1, "Confirm your PIN"),
+  acceptTerms: acceptTermsSchema,
+  acceptPrivacy: acceptPrivacySchema,
 });
 
 // Same pattern as registerSchema: the `when` lets the mismatch show in the

@@ -306,6 +306,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("PIN reset (database)", () => {
     await expect(requestPinReset(NEW_PIN)).rejects.toMatchObject({ code: "FORBIDDEN" });
     await joinStore({
       token: INVITE, name: "New", username: "pin_new", phone: "+12155550183", pin: OLD_PIN, confirmPin: OLD_PIN,
+      acceptTerms: true, acceptPrivacy: true,
     });
     await expect(requestPinReset(NEW_PIN)).rejects.toMatchObject({ code: "FORBIDDEN" });
   });

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { joinAction } from "@/actions/join.action";
-import { TermsNotice } from "@/components/auth/terms-notice";
+import { TermsCheckbox } from "@/components/auth/terms-checkbox";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -41,6 +41,8 @@ export function JoinForm({ token }: { token: string }) {
     phone: "",
     pin: "",
     confirmPin: "",
+    acceptTerms: false,
+    acceptPrivacy: false,
   };
 
   const form = useForm({
@@ -145,6 +147,15 @@ export function JoinForm({ token }: { token: string }) {
         </CardContent>
       </Card>
 
+      <FieldGroup className="gap-4">
+        <form.Field name="acceptTerms">
+          {(field) => <TermsCheckbox field={field} document="terms" />}
+        </form.Field>
+        <form.Field name="acceptPrivacy">
+          {(field) => <TermsCheckbox field={field} document="privacy" />}
+        </form.Field>
+      </FieldGroup>
+
       <form.Subscribe
         selector={(state) => ({
           formError: state.errorMap.onSubmit,
@@ -156,7 +167,6 @@ export function JoinForm({ token }: { token: string }) {
             {typeof formError === "string" && (
               <FieldError className="text-base">{formError}</FieldError>
             )}
-            <TermsNotice buttonLabel="Request to join" />
             <Button
               type="submit"
               disabled={isSubmitting}

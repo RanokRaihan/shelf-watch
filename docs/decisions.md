@@ -125,7 +125,7 @@ Current architecture decisions and why they were made. When a decision changes, 
 
 ## Legal pages
 
-- 2026-12-20: The Terms and Privacy text lives in `content/*.md` and is rendered at build time with `react-markdown`, so there's no MDX setup in `next.config.ts`. The register and join forms say that submitting accepts them. Acceptance isn't stored.
+- 2026-12-20: The Terms and Privacy text lives in `content/*.md` and is rendered at build time with `react-markdown`, so there's no MDX setup in `next.config.ts`. The register and join forms each have two required checkboxes (agree to the Terms, acknowledge the Privacy Policy), checked on the server too. Acceptance isn't stored.
 
 ## Not built yet
 

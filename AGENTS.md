@@ -71,7 +71,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - File names: kebab-case base name plus a dot role suffix (`store-invite.action.ts`). Don't use `_` (a leading `_` marks a private folder in `app/`).
 - Keep `page.tsx` and `layout.tsx` thin: metadata, the page shell, `Suspense` boundaries, and composing components. A section's skeleton is exported from the same file as the section.
 - Use shadcn components and theme tokens (`bg-background`, `bg-muted`, `bg-primary`, `text-muted-foreground`, …). No hardcoded colors, and `primary` is the only accent. Exception: the QR code, product barcodes and their printed text are fixed black on white so they stay scannable, and the camera frame, scrim and spinner over live video are fixed black/white. Emails (`lib/email/`) use hex copies of the light theme, since mail apps can't read tokens.
-- `components/ui/` has only `button`, `input`, `label`, `card`, `separator`, `field`, `select`, `sonner`, `dropdown-menu`, `alert-dialog`, `popover`, `calendar`, `collapsible`, `toggle`, `toggle-group`. Add more only when asked.
+- `components/ui/` has only `button`, `input`, `label`, `card`, `separator`, `field`, `select`, `sonner`, `dropdown-menu`, `alert-dialog`, `popover`, `calendar`, `collapsible`, `checkbox`, `toggle`, `toggle-group`. Add more only when asked.
 - `button` and `input` keep shadcn's stock sizes (button `h-8`, `sm` `h-7`, `lg` `h-9`; input `h-8`). Set phone-first touch sizes where they're used with `className` (`h-12 text-base`).
 - Don't change theme colors or radius in `app/globals.css`; Ranok sets those.
 - Comments: only when the code isn't clear on its own, one short line. No multi-line or block comments.

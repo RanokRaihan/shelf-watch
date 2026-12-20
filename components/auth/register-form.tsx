@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { registerAction } from "@/actions/register.action";
-import { TermsNotice } from "@/components/auth/terms-notice";
+import { TermsCheckbox } from "@/components/auth/terms-checkbox";
 import {
   TextField,
   isFieldInvalid,
@@ -50,6 +50,8 @@ const defaultValues: RegisterValues = {
   confirmPassword: "",
   pin: "",
   confirmPin: "",
+  acceptTerms: false,
+  acceptPrivacy: false,
 };
 
 type FormSectionProps = {
@@ -302,28 +304,42 @@ export function RegisterForm() {
         </form.Field>
       </FormSection>
 
-      <form.Subscribe
-        selector={(state) => ({
-          formError: state.errorMap.onSubmit,
-          isSubmitting: state.isSubmitting,
-        })}
+      <FormSection
+        id="terms-privacy"
+        title="Terms and privacy"
+        description="Please read both before creating your account."
       >
-        {({ formError, isSubmitting }) => (
-          <div className="flex flex-col gap-3 lg:items-end">
-            {typeof formError === "string" && (
-              <FieldError className="text-base">{formError}</FieldError>
-            )}
-            <TermsNotice buttonLabel="Create account" />
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="h-12 w-full text-base lg:w-auto lg:px-8"
-            >
-              {isSubmitting ? "Creating account…" : "Create account"}
-            </Button>
-          </div>
-        )}
-      </form.Subscribe>
+        <FieldGroup className="gap-4 lg:col-span-2">
+          <form.Field name="acceptTerms">
+            {(field) => <TermsCheckbox field={field} document="terms" />}
+          </form.Field>
+          <form.Field name="acceptPrivacy">
+            {(field) => <TermsCheckbox field={field} document="privacy" />}
+          </form.Field>
+        </FieldGroup>
+
+        <form.Subscribe
+          selector={(state) => ({
+            formError: state.errorMap.onSubmit,
+            isSubmitting: state.isSubmitting,
+          })}
+        >
+          {({ formError, isSubmitting }) => (
+            <div className="flex flex-col gap-3 lg:col-span-2 lg:items-start">
+              {typeof formError === "string" && (
+                <FieldError className="text-base">{formError}</FieldError>
+              )}
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                className="h-12 w-full text-base lg:w-auto lg:px-8"
+              >
+                {isSubmitting ? "Creating account…" : "Create account"}
+              </Button>
+            </div>
+          )}
+        </form.Subscribe>
+      </FormSection>
     </form>
   );
 }
