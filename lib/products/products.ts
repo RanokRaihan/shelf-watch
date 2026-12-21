@@ -172,7 +172,8 @@ export async function lookUpStoreProduct(
 }
 
 /**
- * Saves the product form for this store. The typed name goes on `StoreProduct`; the shared
+ * Saves the product form for this store. The typed name goes on `StoreProduct`, only while the
+ * product has no name yet: renaming needs `products.edit` or an approved request. The shared
  * `Product` is never changed here. Brand and size are used only when no `Product` exists yet
  * (manual entry after a failed lookup).
  */
@@ -198,8 +199,13 @@ export async function saveStoreProduct(
       },
       select: { name: true },
     });
-    const name = storeNameFor(input.name, product.name);
     const now = new Date();
+    const [saved] = await tx.$queryRaw<{ name: string | null }[]>`
+      SELECT name FROM "StoreProduct"
+      WHERE "storeId" = ${store.storeId} AND gtin = ${gtin} FOR UPDATE`;
+    if (saved && (saved.name ?? product.name)) return touchStoreProduct(tx, store.storeId, gtin);
+
+    const name = storeNameFor(input.name, product.name);
     await renamePendingPullItems(tx, store.storeId, gtin, input.name);
     return tx.storeProduct.upsert({
       where: { storeId_gtin: { storeId: store.storeId, gtin } },

@@ -9,7 +9,7 @@ import {
   MANAGER_PASSWORD_FAILURES,
 } from "@/lib/core/rate-limit";
 import { verifySecret } from "@/lib/auth/passwords";
-import { endSession, getSession, hasManagerAccess } from "@/lib/auth/session";
+import { canOpenManage, endSession, getSession, hasManagerAccess } from "@/lib/auth/session";
 import type { ManagerLoginValues } from "@/lib/validations/manager-login.validation";
 
 const PAUSED =
@@ -22,8 +22,8 @@ export async function confirmManagerPassword({
 }: ManagerLoginValues): Promise<void> {
   const auth = await getSession();
   if (!auth) throw new AppError("UNAUTHENTICATED", "Unlock with your PIN first.");
-  if (auth.user.role !== "MANAGER") {
-    throw new AppError("FORBIDDEN", "This is for store managers.");
+  if (!canOpenManage(auth)) {
+    throw new AppError("FORBIDDEN", "You can't open the manager tools.");
   }
   if (hasManagerAccess(auth)) return;
 
@@ -31,7 +31,7 @@ export async function confirmManagerPassword({
     where: { id: auth.user.id },
     select: { passwordHash: true },
   });
-  // Members join without a password; a promoted user must add one (4.11).
+  // `canOpenManage` already needs a password; this covers one removed in between.
   if (!user.passwordHash) {
     throw new AppError("FORBIDDEN", "Add a password to your account first.");
   }

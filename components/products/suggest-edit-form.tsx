@@ -59,7 +59,7 @@ export function SuggestEditForm({ gtin, currentName }: { gtin: string; currentNa
         {(field) => (
           <TextField
             field={field}
-            label="Note for your manager (optional)"
+            label="Note (optional)"
             placeholder="Wrong size, wrong brand…"
             maxLength={EDIT_NOTE_MAX}
             autoComplete="off"
@@ -79,7 +79,7 @@ export function SuggestEditForm({ gtin, currentName }: { gtin: string; currentNa
               <FieldError className="text-base">{formError}</FieldError>
             )}
             <Button type="submit" disabled={isSubmitting} className="h-12 w-full text-base">
-              {isSubmitting ? "Sending…" : "Send to manager"}
+              {isSubmitting ? "Sending…" : "Send suggestion"}
             </Button>
           </>
         )}

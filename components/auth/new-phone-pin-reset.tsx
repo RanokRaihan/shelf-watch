@@ -36,7 +36,7 @@ export function NewPhonePinReset({ token }: { token: string }) {
         {code ? (
           <>
             <p className="text-base text-muted-foreground">
-              Keep this screen open and show the code to your manager. Once they approve, tap Check
+              Keep this screen open and show the code to a manager or moderator. Once they approve, tap Check
               again and unlock with your new PIN. If they can&apos;t see your request, check your
               username and send it again.
             </p>
@@ -45,7 +45,7 @@ export function NewPhonePinReset({ token }: { token: string }) {
         ) : (
           <NewPinForm
             identity="username"
-            submitLabel="Ask manager"
+            submitLabel="Ask for approval"
             pendingLabel="Sending…"
             onSubmit={onSubmit}
           />

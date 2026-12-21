@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 const roleLabels: Record<Role, string> = {
   MANAGER: "Manager",
+  MODERATOR: "Moderator",
   ASSOCIATE: "Associate",
 };
 

@@ -10,7 +10,7 @@ import {
 export function verificationEmail({ code, minutes }: { code: string; minutes: number }): EmailContent {
   const title = "Verify your email address";
   const intro =
-    "To confirm the email address for your ShelfWatch manager account, enter this code in ShelfWatch.";
+    "To confirm the email address for your ShelfWatch account, enter this code in ShelfWatch.";
   const expiry = `This code expires in ${minutes} minutes. If you request a new code, this one will stop working.`;
   const privacy = "Keep this code private. ShelfWatch will never ask you for it by phone, text or email.";
   const ignore = "If you didn't request this code, you can safely ignore this email.";

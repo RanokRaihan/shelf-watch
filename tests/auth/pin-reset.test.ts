@@ -14,7 +14,13 @@ import { signInWithPassword } from "@/lib/auth/sign-in";
 import { hashToken } from "@/lib/auth/tokens";
 import { unlockWithPin } from "@/lib/auth/unlock";
 import { db } from "@/lib/db";
-import { removeMember, revokeMemberDevice, type MemberActor } from "@/lib/store/members";
+import {
+  getMember,
+  listMemberPhones,
+  removeMember,
+  revokeMemberDevice,
+  type MemberActor,
+} from "@/lib/store/members";
 import {
   approvePinReset,
   countPinResets,
@@ -259,6 +265,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("PIN reset (database)", () => {
     expect((await ann()).pinHash).toBe(hashes.pin);
   });
 
+  it("hides members and phones from another store", async () => {
+    await expect(removeMember(outsider, annId)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(revokeMemberDevice(outsider, annId, annDeviceId)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await getMember(outsider.storeId, annId)).toBeNull();
+    expect(await listMemberPhones(outsider.storeId, annId)).toEqual([]);
+    expect(await listMemberPhones(storeId, annId)).toHaveLength(1);
+  });
+
   it("lets only one of two parallel approvals through", async () => {
     const { code: shown } = await askOnNewPhone();
     const results = await Promise.allSettled([
@@ -307,6 +321,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("PIN reset (database)", () => {
     await joinStore({
       token: INVITE, name: "New", username: "pin_new", phone: "+12155550183", pin: OLD_PIN, confirmPin: OLD_PIN,
       acceptTerms: true, acceptPrivacy: true,
+    });
+    expect(await db.user.findUniqueOrThrow({ where: { username: "pin_new" } })).toMatchObject({
+      role: "ASSOCIATE", status: "PENDING",
     });
     await expect(requestPinReset(NEW_PIN)).rejects.toMatchObject({ code: "FORBIDDEN" });
   });

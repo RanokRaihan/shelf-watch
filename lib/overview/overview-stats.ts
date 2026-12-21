@@ -8,7 +8,7 @@ import { productDisplayName } from "@/lib/products/products";
 import { addDays, dayToDbDate, dbDateToDay, todayIn } from "@/lib/pulls/pull-dates";
 import { countPullBuckets } from "@/lib/pulls/pull-items";
 
-// Numbers for the manager Overview. Callers pass the store from `requireManager()`, never client input.
+// Numbers for the manager Overview. Callers pass the store from `requirePermission()`, never client input.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

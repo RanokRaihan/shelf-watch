@@ -13,16 +13,16 @@ import {
   getMember,
   listActiveSessions,
   memberActionKind,
-  type MemberDetail as Member,
+  listMemberPhones,
+  type MemberPhone,
 } from "@/lib/store/members";
 import { formatPhone } from "@/lib/format/phone";
 import { timeAgo } from "@/lib/format/relative-time";
-import { isDeviceExpired, requireManager } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
+import { isDeviceExpired, requirePermission } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 
-type Device = Member["devices"][number];
-
-function deviceState(device: Device, now: Date): { status: UserStatus; label: string } {
+function deviceState(device: MemberPhone, now: Date): { status: UserStatus; label: string } {
   if (device.revokedAt) return { status: "DISABLED", label: "Revoked" };
   if (isDeviceExpired(device, now.getTime())) return { status: "DISABLED", label: "Expired" };
   if (!device.approvedAt) return { status: "PENDING", label: "Waiting" };
@@ -136,20 +136,23 @@ function BackLink() {
 }
 
 // `/manage/members/[id]`: one member's details, active sessions and devices, with the same ⋯
-// actions as the list. Only members of the manager's own store are found;
-// anything else is a 404. Reads cookies and params, so render it inside Suspense.
+// actions as the list. Only members of the viewer's own store are found;
+// anything else is a 404. Someone else's phones and sessions need `devices.manageOthers`.
+// Reads cookies and params, so render it inside Suspense.
 export async function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
-  const { user, session, device: currentDevice } = await requireManager();
+  const { user, session, device: currentDevice } = await requirePermission("members.view");
   const { id } = await params;
   const now = new Date();
-  const [member, sessions] = await Promise.all([
+  const isYou = id === user.id;
+  const showPhones = isYou || can(user.role, "devices.manageOthers");
+  const [member, sessions, phones] = await Promise.all([
     getMember(user.storeId, id),
-    listActiveSessions(user.storeId, id, session.id, now),
+    showPhones ? listActiveSessions(user.storeId, id, session.id, now) : [],
+    showPhones ? listMemberPhones(user.storeId, id) : [],
   ]);
   if (!member) notFound();
 
-  const isYou = member.id === user.id;
-  const kind = memberActionKind(user.id, member);
+  const kind = memberActionKind(user, member);
   const dateFormat = new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeZone: user.store.timezone,
@@ -211,7 +214,7 @@ export async function MemberDetail({ params }: { params: Promise<{ id: string }>
         </CardContent>
       </Card>
 
-      {member.status === "ACTIVE" ? (
+      {showPhones && member.status === "ACTIVE" ? (
         <ActiveSessionsCard
           userId={member.id}
           name={member.name}
@@ -221,51 +224,53 @@ export async function MemberDetail({ params }: { params: Promise<{ id: string }>
         />
       ) : null}
 
-      <Card className="pb-0">
-        <CardHeader>
-          <CardTitle className="text-lg font-semibold">Phones</CardTitle>
-        </CardHeader>
-        {member.devices.length === 0 ? (
-          <CardContent className="pb-4">
-            <p className="text-base text-muted-foreground">No phones set up.</p>
-          </CardContent>
-        ) : (
-          <ul className="divide-y border-t">
-            {member.devices.map((device) => {
-              const state = deviceState(device, now);
-              const isCurrent = device.id === currentDevice.id;
-              const canRevoke = member.status === "ACTIVE" && !device.revokedAt && !isCurrent;
-              return (
-                <li key={device.id} className="flex items-center gap-3 px-4 py-3">
-                  <Smartphone aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-base font-medium">{device.label ?? "Phone"}</p>
-                      {isCurrent ? <SessionTag>This phone</SessionTag> : null}
+      {showPhones ? (
+        <Card className="pb-0">
+          <CardHeader>
+            <CardTitle className="text-lg font-semibold">Phones</CardTitle>
+          </CardHeader>
+          {phones.length === 0 ? (
+            <CardContent className="pb-4">
+              <p className="text-base text-muted-foreground">No phones set up.</p>
+            </CardContent>
+          ) : (
+            <ul className="divide-y border-t">
+              {phones.map((device) => {
+                const state = deviceState(device, now);
+                const isCurrent = device.id === currentDevice.id;
+                const canRevoke = member.status === "ACTIVE" && !device.revokedAt && !isCurrent;
+                return (
+                  <li key={device.id} className="flex items-center gap-3 px-4 py-3">
+                    <Smartphone aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-base font-medium">{device.label ?? "Phone"}</p>
+                        {isCurrent ? <SessionTag>This phone</SessionTag> : null}
+                      </div>
+                      <p className="truncate text-sm text-muted-foreground">
+                        Added {dateFormat.format(device.createdAt)}
+                        {device.lastSeenAt
+                          ? ` · Last seen ${dateTimeFormat.format(device.lastSeenAt)}`
+                          : null}
+                      </p>
                     </div>
-                    <p className="truncate text-sm text-muted-foreground">
-                      Added {dateFormat.format(device.createdAt)}
-                      {device.lastSeenAt
-                        ? ` · Last seen ${dateTimeFormat.format(device.lastSeenAt)}`
-                        : null}
-                    </p>
-                  </div>
-                  <StatusPill status={state.status} label={state.label} />
-                  {canRevoke ? (
-                    <DeviceActionButton
-                      userId={member.id}
-                      deviceId={device.id}
-                      name={member.name}
-                      deviceLabel={device.label}
-                      kind="revoke"
-                    />
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
+                    <StatusPill status={state.status} label={state.label} />
+                    {canRevoke ? (
+                      <DeviceActionButton
+                        userId={member.id}
+                        deviceId={device.id}
+                        name={member.name}
+                        deviceLabel={device.label}
+                        kind="revoke"
+                      />
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+      ) : null}
     </>
   );
 }

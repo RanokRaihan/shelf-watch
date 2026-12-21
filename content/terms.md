@@ -1,6 +1,6 @@
 # Terms and Conditions
 
-Last updated: December 20, 2026
+Last updated: December 21, 2026
 
 These terms cover your use of ShelfWatch, a tool that helps store teams track when products need to come off the shelf. ShelfWatch is run by Ranok Raihan (ranokLab), referred to below as "we" or "us".
 
@@ -12,9 +12,9 @@ By creating a store, asking to join one, or using ShelfWatch, you agree to these
 - Keep your PIN and password private, and don't share your account.
 - You're responsible for what happens under your account. Tell your manager right away if you lose your phone or think someone else has used your account.
 
-## Stores and managers
+## Stores, managers and moderators
 
-The person who creates a store is its manager. Managers can approve, reject and remove members, see members' contact details and activity, and sign members' phones out. Managers are responsible for who they let into their store.
+The person who creates a store is its manager. Managers can approve, reject and remove members, see members' contact details and activity, and sign members' phones out. Moderators can approve or reject new members, approve PIN resets, and see members' contact details and activity. Managers are responsible for who is let into their store.
 
 ## Acceptable use
 

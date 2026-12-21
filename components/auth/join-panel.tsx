@@ -29,7 +29,7 @@ export function JoinPanel({ token, storeName }: { token: string; storeName: stri
   const { title, description } = {
     join: {
       title: `Join ${storeName}`,
-      description: "Your manager will approve you before you can start.",
+      description: "A manager or moderator will approve you before you can start.",
     },
     login: {
       title: `Log in to ${storeName}`,
@@ -37,7 +37,7 @@ export function JoinPanel({ token, storeName }: { token: string; storeName: stri
     },
     forgot: {
       title: "Reset your PIN",
-      description: "Choose a new PIN. It works once your manager approves it.",
+      description: "Choose a new PIN. It works once a manager or moderator approves it.",
     },
   }[mode];
 

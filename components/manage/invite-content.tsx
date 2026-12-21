@@ -5,7 +5,7 @@ import { InviteActions } from "@/components/manage/invite-actions";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { qrSvg } from "@/lib/store/qr";
-import { requireManager } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { getOrCreateJoinLink } from "@/lib/store/store-invite";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +15,7 @@ const PRINT_PAGE_CSS = "@page { size: letter portrait; margin: 0.75in; }";
 // The store's join QR (docs/auth-flow.md 4.2). Creates the link on the first
 // visit. Reads the session, so render it inside Suspense.
 export async function InviteContent() {
-  const { user } = await requireManager();
+  const { user } = await requirePermission("joinLink.manage");
   const link = await getOrCreateJoinLink({ storeId: user.storeId, userId: user.id });
   const svg = await qrSvg(link.url);
   const storeName = user.store.name;

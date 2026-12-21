@@ -7,8 +7,8 @@ ShelfWatch helps retail teams pull products before they expire. Staff scan a bar
 - **Barcode scanning:** phone camera or typed number, with product details looked up from Open Food Facts, openFDA, USDA FoodData Central and UPCitemdb.
 - **Pull lists:** overdue, today and upcoming items. Mark items pulled (with quantity) or skipped, or delete them, all with undo.
 - **Manager overview:** team activity, on-time rate, units pulled and upcoming workload.
-- **Team access:** staff join by QR code with manager approval, then unlock their own phone with a PIN. Manager pages also require a password.
-- **Product corrections:** staff suggest fixes; managers approve or dismiss them.
+- **Team access:** staff join by QR code with approval from a manager or moderator, then unlock their own phone with a PIN. The manage pages also require a password.
+- **Product corrections:** anyone can suggest a fix; managers and moderators approve or dismiss it.
 
 ## Tech stack
 

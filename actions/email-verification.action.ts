@@ -7,7 +7,7 @@ import {
   sendVerificationCode,
   verifyEmailCode,
 } from "@/lib/auth/email-verification";
-import { requireManager, requireManagerSession } from "@/lib/auth/session";
+import { requireManagerSession, requirePermission } from "@/lib/auth/session";
 import { ok } from "@/lib/core/action-result";
 import { createAction } from "@/lib/core/safe-action";
 import {
@@ -15,7 +15,7 @@ import {
   verifyEmailSchema,
 } from "@/lib/validations/email-verification.validation";
 
-// Sending and checking a code need no password, so a manager who forgot it can still verify (auth-flow 4.8).
+// Sending and checking a code need no password, so someone who forgot it can still verify (auth-flow 4.8).
 export const sendEmailCodeAction = createAction(async () => {
   const { user } = await requireManagerSession();
   await sendVerificationCode(user.id);
@@ -31,7 +31,7 @@ export const verifyEmailAction = createAction(verifyEmailSchema, async ({ code }
 });
 
 export const changeEmailAction = createAction(changeEmailSchema, async ({ email }) => {
-  const { user } = await requireManager();
+  const { user } = await requirePermission("manage.open");
   const result = await changeUnverifiedEmail(user.id, email);
   refresh();
   return result;

@@ -1,5 +1,5 @@
 import { UserMenuDropdown } from "@/components/layout/user-menu-dropdown";
-import { getSession } from "@/lib/auth/session";
+import { canOpenManage, getSession } from "@/lib/auth/session";
 
 // The account menu in `AppNav`. Reads the session but doesn't guard: each page
 // does its own `requireSession()`. Renders nothing without a session. Render
@@ -12,7 +12,7 @@ export async function UserMenu() {
     <UserMenuDropdown
       name={auth.user.name}
       storeName={auth.user.store.name}
-      isManager={auth.user.role === "MANAGER"}
+      canOpenManage={canOpenManage(auth)}
     />
   );
 }

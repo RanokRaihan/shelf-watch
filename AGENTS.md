@@ -84,13 +84,14 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child that wraps its content, never in a layout.
 
 - Private pages (`/pulls`, `/scan`, `/products/*`): `requireSession()`. No session goes to `/unlock`.
-- Manager pages (`/manage/*`): `requireManager()`. Colleagues go to `/pulls`; managers without recent password access go to `/manage/login`. Pass `{ next }` to come back to the page after the password.
-- `/manage/login`: `requireManagerLogin()`. A manager who already has access goes to `/manage`.
+- Who may do what is in `lib/auth/permissions.ts` (the table in `docs/auth-flow.md` 1.1). Ask for a permission with `can()` or `requirePermission()`; don't compare roles.
+- Manage pages (`/manage/*`): `requirePermission("<permission>")`. People who can't open the manage area (associates, or no password) go to `/pulls`; without this permission, to `/manage`; without recent password access, to `/manage/login`. Pass `{ next }` to come back to the page after the password.
+- `/manage/login`: `requireManagerLogin()`. Someone who already has access goes to `/manage`.
 - Guest-only pages (`/register`, `/sign-in`, `/join/[token]`): `requireGuest()`. A session goes to `/pulls`, a trusted device to `/unlock`, a pending one to `/pending`.
 - Password reset pages (`/forgot-password`, `/reset-password/[token]`): `allowAnyone()`. Open to guests and signed-in people; redirects nobody.
 - Legal pages (`/terms`, `/privacy`): no guard. They're static and open to everyone.
 - Entry pages: `/` (`getEntryRoute()`), `/unlock` and `/pending`. They never send anyone to `/`, so a revoked device can't loop.
-- Mutations check too, since actions can be called without the page: guest-only ones call `assertGuest()`, private ones `getSession()` / `requireSession()`, manager ones `requireManager()`. `requireManagerSession()` skips the recent password; use it only for what a PIN alone may do (sending and checking the email code).
+- Mutations check too, since actions can be called without the page: guest-only ones call `assertGuest()`, private ones `getSession()` / `requireSession()`, manage ones `requirePermission()`. `requireManagerSession()` skips the recent password; use it only for what a PIN alone may do (sending and checking the email code).
 - Hiding a link (like "Manage store" in the user menu) is cosmetic. The page guard is what protects it.
 
 ## Gotchas

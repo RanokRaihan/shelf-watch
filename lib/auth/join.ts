@@ -27,7 +27,7 @@ export type JoinStore = { name: string };
 export type JoinedColleague = { storeName: string };
 
 const TOO_MANY_PENDING =
-  "This store has too many join requests waiting. Ask your manager to approve them first.";
+  "This store has too many join requests waiting. Ask a manager or moderator to approve them first.";
 
 export const INVALID_LINK =
   "This join link doesn't work anymore. Ask your manager for the store's current QR code.";

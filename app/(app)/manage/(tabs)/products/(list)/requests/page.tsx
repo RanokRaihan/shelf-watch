@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function RequestsPage() {
   return (
-    // Guarded by `requireManager()`; reads cookies, so it sits behind Suspense (cacheComponents).
+    // Guarded by `requirePermission()`; reads cookies, so it sits behind Suspense (cacheComponents).
     <Suspense fallback={<RequestsSkeleton />}>
       <RequestsContent />
     </Suspense>

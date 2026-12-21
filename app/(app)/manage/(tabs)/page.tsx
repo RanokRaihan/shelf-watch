@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function ManagePage({ searchParams }: PageProps<"/manage">) {
   return (
-    // Guarded by `requireManager()`; reads cookies and the time, so it sits behind Suspense (cacheComponents).
+    // Guarded by `requirePermission()`; reads cookies and the time, so it sits behind Suspense (cacheComponents).
     <Suspense fallback={<OverviewSkeleton />}>
       <OverviewContent searchParams={searchParams} />
     </Suspense>

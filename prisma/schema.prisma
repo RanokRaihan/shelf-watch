@@ -243,6 +243,7 @@ model RateLimit {
 
 enum Role {
   MANAGER
+  MODERATOR
   ASSOCIATE
 }
 

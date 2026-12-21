@@ -1,12 +1,12 @@
 # Privacy Policy
 
-Last updated: December 20, 2026
+Last updated: December 21, 2026
 
 This policy explains what information ShelfWatch collects, why, and what choices you have. ShelfWatch is run by Ranok Raihan (ranokLab), referred to below as "we" or "us".
 
 ## What we collect
 
-- **Account details:** your name, username and phone number, plus an email address if you're a manager.
+- **Account details:** your name, username and phone number, plus an email address if you're a manager or moderator.
 - **PIN and password:** stored only in a scrambled (hashed) form that we can't read.
 - **Store details:** the store's name, timezone and, if added, its location.
 - **Store activity:** products scanned, pull dates, shelf locations, notes, suggested fixes, and who added, edited, pulled or skipped an item and when.
@@ -27,14 +27,14 @@ We use two cookies, both needed for signing in: one remembers that your phone is
 
 ## Who can see it
 
-- **Your store:** teammates can see your name and your activity on the shared list. Managers can also see your contact details, trusted phones and active sessions.
+- **Your store:** teammates can see your name and your activity on the shared list. Managers and moderators can also see your contact details. Managers can also see your trusted phones and active sessions.
 - **Service providers:** companies that host ShelfWatch and its database, and Resend, which sends our account emails.
 - **Product databases:** when you scan a product we don't know, we send its barcode number to outside product databases. We don't send your name or account details.
 - **Legal reasons:** we may share information if the law requires it, or to protect people or the service.
 
 ## How long we keep it
 
-We keep your information while your account or store is in use. If a manager rejects your request to join, your account details are deleted. If you're removed from a store, you lose access, but your account details and past activity are kept as part of the store's records until you ask us to delete them.
+We keep your information while your account or store is in use. If your request to join is rejected, your account details are deleted. If you're removed from a store, you lose access, but your account details and past activity are kept as part of the store's records until you ask us to delete them.
 
 ## Your choices
 

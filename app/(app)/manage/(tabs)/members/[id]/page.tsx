@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 // segment wins over `[id]`.
 export default function MemberPage({ params }: PageProps<"/manage/members/[id]">) {
   return (
-    // Guarded by `requireManager()`; reads cookies and params, so it sits behind Suspense (cacheComponents).
+    // Guarded by `requirePermission()`; reads cookies and params, so it sits behind Suspense (cacheComponents).
     <Suspense fallback={<MemberDetailSkeleton />}>
       <MemberDetail params={params} />
     </Suspense>

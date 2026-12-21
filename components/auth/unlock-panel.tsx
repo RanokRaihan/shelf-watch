@@ -26,7 +26,7 @@ type UnlockPanelProps = {
   name: string;
   storeName: string;
   isManager: boolean;
-  /** Set while a PIN reset from this phone waits for a manager. */
+  /** Set while a PIN reset from this phone waits for approval. */
   resetCode: string | null;
 };
 
@@ -75,8 +75,8 @@ export function UnlockPanel({ name, storeName, isManager, resetCode }: UnlockPan
     pin: `Enter your PIN to open ${storeName}`,
     forgot: isManager
       ? "Use your password to set a new PIN."
-      : "Choose a new PIN. It works once your manager approves it.",
-    code: "Show this code to your manager. Once they approve, unlock with your new PIN.",
+      : "Choose a new PIN. It works once a manager or moderator approves it.",
+    code: "Show this code to a manager or moderator. Once they approve, unlock with your new PIN.",
   }[view];
 
   return (
@@ -111,7 +111,7 @@ export function UnlockPanel({ name, storeName, isManager, resetCode }: UnlockPan
         {view === "forgot" && (
           <NewPinForm
             identity={isManager ? "password" : undefined}
-            submitLabel={isManager ? "Save PIN" : "Ask manager"}
+            submitLabel={isManager ? "Save PIN" : "Ask for approval"}
             pendingLabel={isManager ? "Saving…" : "Sending…"}
             onSubmit={onReset}
           >
