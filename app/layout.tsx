@@ -19,9 +19,29 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const appUrl = process.env.APP_URL?.trim();
+
+// In public/, not app/opengraph-image.jpg: Turbopack ignores the .alt.txt convention.
+const shareImage = {
+  url: "/og-image.jpg",
+  width: 1200,
+  height: 630,
+  alt: "ShelfWatch: a phone scanning a product's barcode in a store aisle. Scan it. Set the pull date. Never miss an outdate.",
+};
+
 export const metadata: Metadata = {
+  // Share previews need absolute image URLs.
+  metadataBase: appUrl ? new URL(appUrl) : undefined,
   title: "ShelfWatch",
   description: "Track product pull dates by barcode scan.",
+  openGraph: {
+    siteName: "ShelfWatch",
+    type: "website",
+    title: "ShelfWatch",
+    description: "Track product pull dates by barcode scan.",
+    images: [shareImage],
+  },
+  twitter: { card: "summary_large_image", images: [shareImage] },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

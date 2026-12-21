@@ -126,6 +126,7 @@ Current architecture decisions and why they were made. When a decision changes, 
 ## Legal pages
 
 - 2026-12-20: The Terms and Privacy text lives in `content/*.md` and is rendered at build time with `react-markdown`, so there's no MDX setup in `next.config.ts`. The register and join forms each have two required checkboxes (agree to the Terms, acknowledge the Privacy Policy), checked on the server too. Acceptance isn't stored.
+- 2026-12-20: The share image is `public/og-image.jpg` (1200×630), set with its alt text in the root layout's `openGraph` and `twitter` metadata. It isn't `app/opengraph-image.jpg` because Turbopack ignores the `.alt.txt` convention. The icons (`app/icon.svg`, `app/favicon.ico`, `app/apple-icon.png`) use Next's file conventions. `metadataBase` comes from `APP_URL`, so production previews get absolute URLs. The icon is the share image's logo: teal scan brackets around barcode bars on a dark tile, drawn on a grid that stays sharp at 16px.
 
 ## Not built yet
 
