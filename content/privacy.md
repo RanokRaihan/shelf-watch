@@ -6,10 +6,11 @@ This policy explains what information ShelfWatch collects, why, and what choices
 
 ## What we collect
 
-- **Account details:** your name, username and phone number, plus an email address if you're a manager or moderator.
+- **Account details:** your name, username and phone number, plus an email address if you're a manager or moderator. We keep it if your role changes later.
 - **PIN and password:** stored only in a scrambled (hashed) form that we can't read.
 - **Store details:** the store's name, timezone and, if added, its location.
 - **Store activity:** products scanned, pull dates, shelf locations, notes, suggested fixes, and who added, edited, pulled or skipped an item and when.
+- **Role changes:** who changed whose role in the store, and when.
 - **Sign-in records:** the phones or browsers trusted for your account, and when they were last used.
 - **IP address:** used for a short time to limit repeated sign-in and sign-up tries.
 
@@ -27,7 +28,7 @@ We use two cookies, both needed for signing in: one remembers that your phone is
 
 ## Who can see it
 
-- **Your store:** teammates can see your name and your activity on the shared list. Managers and moderators can also see your contact details. Managers can also see your trusted phones and active sessions.
+- **Your store:** teammates can see your name and your activity on the shared list. Managers and moderators can also see your contact details. Managers can also see your trusted phones, active sessions and role changes.
 - **Service providers:** companies that host ShelfWatch and its database, and Resend, which sends our account emails.
 - **Product databases:** when you scan a product we don't know, we send its barcode number to outside product databases. We don't send your name or account details.
 - **Legal reasons:** we may share information if the law requires it, or to protect people or the service.

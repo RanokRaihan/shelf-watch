@@ -14,7 +14,7 @@ By creating a store, asking to join one, or using ShelfWatch, you agree to these
 
 ## Stores, managers and moderators
 
-The person who creates a store is its manager. Managers can approve, reject and remove members, see members' contact details and activity, and sign members' phones out. Moderators can approve or reject new members, approve PIN resets, and see members' contact details and activity. Managers are responsible for who is let into their store.
+The person who creates a store is its manager. Managers can approve, reject and remove members, change anyone's role, including another manager's, see members' contact details and activity, and sign members' phones out. Moderators can approve or reject new members, approve PIN resets, and see members' contact details and activity. Managers are responsible for who is let into their store.
 
 ## Acceptable use
 

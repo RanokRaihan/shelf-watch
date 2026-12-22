@@ -26,6 +26,7 @@ model Store {
 
   storeProducts StoreProduct[]
   editRequests  ProductEditRequest[]
+  roleChanges   RoleChange[]
 }
 
 model User {
@@ -58,6 +59,26 @@ model User {
   emailVerification      EmailVerification?
   passwordResetToken     PasswordResetToken?
   pinResetRequest        PinResetRequest?
+  roleChanges            RoleChange[]         @relation("RoleChangeUser")
+  roleChangesMade        RoleChange[]         @relation("RoleChangeChangedBy")
+}
+
+// Who changed whose role. With both dates null it waits for the person to add an email and password.
+model RoleChange {
+  id          String    @id @default(cuid())
+  storeId     String
+  store       Store     @relation(fields: [storeId], references: [id])
+  userId      String
+  user        User      @relation("RoleChangeUser", fields: [userId], references: [id])
+  changedById String
+  changedBy   User      @relation("RoleChangeChangedBy", fields: [changedById], references: [id])
+  fromRole    Role
+  toRole      Role
+  createdAt   DateTime  @default(now())
+  appliedAt   DateTime?
+  cancelledAt DateTime?
+
+  @@index([userId, createdAt])
 }
 
 // The one active email code of a user; a new code replaces it.

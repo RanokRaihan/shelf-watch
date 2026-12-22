@@ -10,10 +10,13 @@ import {
   revokeMemberDevice,
 } from "@/lib/store/members";
 import { approvePinReset, rejectPinReset } from "@/lib/store/pin-resets";
+import { cancelRoleChange, changeMemberRole } from "@/lib/store/roles";
 import { createAction } from "@/lib/core/safe-action";
 import { can, type ManagePermission } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/auth/session";
+import { roleNoun } from "@/lib/format/role";
 import {
+  changeMemberRoleSchema,
   memberActionSchema,
   memberDeviceActionSchema,
 } from "@/lib/validations/members.validation";
@@ -48,6 +51,26 @@ export const rejectMemberAction = createAction(memberActionSchema, async ({ user
 export const removeMemberAction = createAction(memberActionSchema, async ({ userId }) => {
   const { name } = await removeMember(await actor("members.remove"), userId);
   return ok({ name }, `${name} was removed and signed out.`);
+});
+
+export const changeMemberRoleAction = createAction(
+  changeMemberRoleSchema,
+  async ({ userId, role }) => {
+    const by = await actor("members.changeRole");
+    const { name, applied } = await changeMemberRole(by, userId, role);
+    const who = userId === by.userId ? "You're" : `${name} is`;
+    return ok(
+      { name },
+      applied
+        ? `${who} now ${roleNoun(role)}.`
+        : `${name} will be ${roleNoun(role)} once they add an email and password.`,
+    );
+  },
+);
+
+export const cancelRoleChangeAction = createAction(memberActionSchema, async ({ userId }) => {
+  const { name } = await cancelRoleChange(await actor("members.changeRole"), userId);
+  return ok({ name }, `${name}'s promotion was cancelled.`);
 });
 
 export const endMemberSessionAction = createAction(

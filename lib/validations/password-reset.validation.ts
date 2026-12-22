@@ -5,7 +5,7 @@ import { identifierSchema } from "@/lib/validations/sign-in.validation";
 
 export const forgotPasswordSchema = z.object({ identifier: identifierSchema });
 
-const newPasswordFields = z.object({
+export const newPasswordFields = z.object({
   password: passwordSchema,
   confirmPassword: z.string().min(1, "Confirm your password"),
 });

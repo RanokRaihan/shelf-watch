@@ -16,6 +16,7 @@ import { can, type ManagePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/core/errors";
 import { hashToken } from "@/lib/auth/tokens";
+import { getOpenRoleChange, type OpenRoleChange } from "@/lib/store/roles";
 
 const baseCookie = {
   httpOnly: true,
@@ -214,6 +215,18 @@ export async function requireManagerSession(): Promise<AuthContext> {
   const auth = await requireSession();
   if (!canOpenManage(auth)) redirect("/pulls");
   return auth;
+}
+
+/** The role waiting for this person to add an email and password (4.11), or null. */
+export async function getRoleSetup(auth: AuthContext): Promise<OpenRoleChange | null> {
+  return auth.user.hasPassword ? null : getOpenRoleChange(auth.user.id);
+}
+
+/** Guard for `/role-setup`: only someone with a role waiting for a password. Others go to `/pulls`. */
+export async function requireRoleSetup(): Promise<OpenRoleChange> {
+  const change = await getRoleSetup(await requireSession());
+  if (!change) redirect("/pulls");
+  return change;
 }
 
 const deviceInclude = {

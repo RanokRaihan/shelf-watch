@@ -53,7 +53,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 
 ## Folder layout
 
-- `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`, `/forgot-password`, `/reset-password/[token]`); `(legal)/` holds `/terms` and `/privacy`; `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/products/[gtin]/suggest`, `/manage/*`). The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it. The product list and requests share `(tabs)/products/(list)/layout.tsx`; the edit page `products/[gtin]` sits outside it.
+- `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`, `/forgot-password`, `/reset-password/[token]`); `(legal)/` holds `/terms` and `/privacy`; `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/products/[gtin]/suggest`, `/role-setup`, `/manage/*`). The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it. The product list and requests share `(tabs)/products/(list)/layout.tsx`; the edit page `products/[gtin]` sits outside it.
 - `content/`: the Terms and Privacy text, in Markdown. Keep it true when what we collect, store or share changes, and update its date.
 - `actions/`: server actions, one `"use server"` file per feature, named `<feature>.action.ts`. Never inside `app/`.
 - `components/<feature>/` (`auth/`, `pulls/`, `scan/`, `products/`, `manage/`, `legal/`): page sections, guards and skeletons. `components/layout/`: shared app chrome. `components/form/`: form fields shared across features. `components/ui/`: shadcn components.
@@ -87,6 +87,7 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 - Who may do what is in `lib/auth/permissions.ts` (the table in `docs/auth-flow.md` 1.1). Ask for a permission with `can()` or `requirePermission()`; don't compare roles.
 - Manage pages (`/manage/*`): `requirePermission("<permission>")`. People who can't open the manage area (associates, or no password) go to `/pulls`; without this permission, to `/manage`; without recent password access, to `/manage/login`. Pass `{ next }` to come back to the page after the password.
 - `/manage/login`: `requireManagerLogin()`. Someone who already has access goes to `/manage`.
+- `/role-setup`: `requireRoleSetup()`. Only someone whose new role waits for a password; others go to `/pulls`.
 - Guest-only pages (`/register`, `/sign-in`, `/join/[token]`): `requireGuest()`. A session goes to `/pulls`, a trusted device to `/unlock`, a pending one to `/pending`.
 - Password reset pages (`/forgot-password`, `/reset-password/[token]`): `allowAnyone()`. Open to guests and signed-in people; redirects nobody.
 - Legal pages (`/terms`, `/privacy`): no guard. They're static and open to everyone.
@@ -121,6 +122,7 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 
 - `getClientIp()` trusts the first `x-forwarded-for` entry. Behind a proxy that appends to the header instead of overwriting it, a client can fake its IP and dodge the rate limits.
 - Only sha256 hashes of device and session tokens are stored; `Session.id` is the hash, so never send session ids to the client. Join link tokens are the exception: stored plain, since they're printed on the wall.
+- Change `User.role` only through `lib/store/roles.ts`. It keeps the last manager, logs the change and clears what no longer fits the role.
 - Links in emails use `emailLinkOrigin()`, never `appOrigin()`, which can fall back to a faked Host header.
 - Auth cookies set `secure` only in production, so phones can test over LAN http.
 - The read helpers in `lib/auth/session.ts` never set cookies, so they work in Server Components. `setAuthCookies()`, `setDeviceCookie()` and `endSession()` work only in server actions and route handlers.

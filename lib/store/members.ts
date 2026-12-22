@@ -149,17 +149,32 @@ export async function listActiveSessions(
   }));
 }
 
+export type MemberActionSet = {
+  /** Approve or reject their join request. */
+  canApprove: boolean;
+  /** Roles they can be given. On yourself this is stepping down. */
+  roles: Role[];
+  canRemove: boolean;
+};
+
+const ROLES = ["MANAGER", "MODERATOR", "ASSOCIATE"] as const satisfies readonly Role[];
+
 /** Which actions the viewer may take on a member. */
-export function memberActionKind(
+export function memberActions(
   actor: { id: string; role: Role },
   member: { id: string; role: Role; status: UserStatus },
-): "pending" | "active" | null {
-  if (member.id === actor.id) return null;
-  if (member.status === "PENDING") return can(actor.role, "members.approve") ? "pending" : null;
-  if (member.status === "ACTIVE" && member.role !== "MANAGER") {
-    return can(actor.role, "members.remove") ? "active" : null;
-  }
-  return null;
+): MemberActionSet {
+  const isYou = member.id === actor.id;
+  const isActive = member.status === "ACTIVE";
+  return {
+    canApprove: !isYou && member.status === "PENDING" && can(actor.role, "members.approve"),
+    roles:
+      isActive && can(actor.role, "members.changeRole")
+        ? ROLES.filter((role) => role !== member.role)
+        : [],
+    canRemove:
+      !isYou && isActive && member.role !== "MANAGER" && can(actor.role, "members.remove"),
+  };
 }
 
 type LockedMember = { id: string; name: string; role: Role; status: UserStatus };
@@ -178,6 +193,15 @@ export async function lockMember(
   const member = rows[0];
   if (!member) throw new AppError("NOT_FOUND", "We couldn't find that person.");
   return member;
+}
+
+/** Cancels the member's role change that waits for a password, if any. Lock the member first. */
+export async function cancelOpenRoleChange(tx: Tx, userId: string): Promise<number> {
+  const { count } = await tx.roleChange.updateMany({
+    where: { userId, appliedAt: null, cancelledAt: null },
+    data: { cancelledAt: new Date() },
+  });
+  return count;
 }
 
 function assertPending(member: LockedMember): void {
@@ -244,13 +268,14 @@ export async function removeMember(
   return db.$transaction(async (tx) => {
     const member = await lockMember(tx, actor.storeId, targetId);
     if (member.role === "MANAGER") {
-      throw new AppError("FORBIDDEN", "Managers can't be removed here.");
+      throw new AppError("FORBIDDEN", "Change their role first, then remove them.");
     }
     if (member.status !== "ACTIVE") {
       throw new AppError("CONFLICT", "This person isn't an active member.");
     }
     const now = new Date();
     await tx.user.update({ where: { id: member.id }, data: { status: "DISABLED" } });
+    await cancelOpenRoleChange(tx, member.id);
     await tx.pinResetRequest.deleteMany({ where: { userId: member.id } });
     await tx.session.deleteMany({ where: { userId: member.id } });
     await tx.device.updateMany({

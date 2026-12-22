@@ -43,8 +43,8 @@ This table is the source of truth. The code for it is `lib/auth/permissions.ts`;
 - The server checks every page and action. The UI also hides what someone can't use.
 - Everyone can act only on their own store's data.
 - New members always join as associates.
-- A moderator with no password can't open the manage area, and doesn't see links to it. There's no way to add one yet (4.11).
-- Not built yet: changing roles, store settings, setting a moderator's password, and a page where associates see or revoke their own phones.
+- A moderator with no password can't open the manage area, and doesn't see links to it. People get a password before their role starts (4.11), so this shouldn't happen.
+- Not built yet: store settings, and a page where associates see or revoke their own phones.
 
 ---
 
@@ -168,7 +168,7 @@ The person chooses their new PIN themselves, so nobody else ever knows it. The o
 2. The phone shows a code for every username, real or not, so the QR can't be used to find usernames.
 3. A manager or moderator approves as above; the request is marked "New phone". In the same transaction this phone becomes trusted and all their other phones are revoked.
 
-Moderators use these two flows as well, since they may have no password.
+Moderators use these two flows as well, and get no password option on `/unlock`.
 
 **Manager**
 1. On their trusted phone, "Forgot your PIN?" asks for their password and a new PIN. No other manager is needed.
@@ -196,7 +196,7 @@ If the email isn't verified:
 - With no trusted phone, or a mistyped or missing email, Ranok helps by hand: confirm who they are, correct `User.email` if needed (lowercase), set `emailVerifiedAt`, and have them use `/forgot-password`.
 
 ### 4.9 Removing a person
-1. Manager taps Remove on a user (needs manager access). Moderators can't remove anyone. Managers can't be removed yet.
+1. Manager taps Remove on a user (needs manager access). Moderators can't remove anyone. A manager has to be given another role first (4.11).
 2. User status becomes DISABLED.
 3. In the same database transaction, all their sessions are deleted and all their devices are revoked.
 4. They are locked out on their next request.
@@ -206,13 +206,17 @@ If the email isn't verified:
 2. In the same transaction, `revokedAt` is set and every session on that device is deleted.
 3. Setting `revokedAt` alone is not enough, because existing sessions would keep working until they time out.
 
-### 4.11 Promoting someone (not built)
-1. Manager makes a user a moderator or manager (needs manager access).
-2. Before the new role takes effect, that user must add an email and password.
-3. Reason: members join with only username, phone and PIN. Without a password they couldn't open the manage area at all, because a PIN alone never does.
+### 4.11 Changing someone's role
+1. On a member's page, a manager picks another role and confirms (needs manager access). Any manager can change any active member, other managers included.
+2. If the person has a password, or becomes an associate, the new role starts right away.
+3. Otherwise the change waits and their current role stays. Their Pulls page shows a card that opens `/role-setup`, where they add an email and password. Then the role starts, this session gets manager access, and we email a code to verify the address (4.13). Reason: a PIN alone never opens the manage area, and a manager without a password couldn't reset their PIN.
+4. A manager can cancel a waiting change. Removing the person cancels it too. Setup never replaces an existing password.
+5. A manager may step down. A store always keeps at least one active manager with a password, so the only one can't. The rule and the actor's own role are checked under a lock on the store, so two managers can't demote each other at once.
+6. Someone demoted stays signed in and keeps their email and password, so they can still use `/sign-in`, and promoting them again needs no setup. Becoming an associate also clears manager access from their sessions. Becoming a manager drops an open PIN reset request, since managers use their password (4.6).
+7. Every change is saved in `RoleChange`: who, whose, from, to and when. Managers see it as "Role history" on the member's page.
 
 ### 4.12 Manager or moderator signs in on a new device
-For anyone with a password on a browser that has no trusted device, so there's no PIN screen and no QR to scan. Associates have no password; they use the store QR (4.3, 4.7).
+For anyone with a password on a browser that has no trusted device, so there's no PIN screen and no QR to scan. Associates usually have no password; they use the store QR (4.3, 4.7).
 1. Opens `/sign-in`. Only a browser with no session, no trusted device and no pending device sees it; the others go to `/pulls`, `/unlock` or `/pending`.
 2. Enters username or email, and password.
 3. The user must have a password, be ACTIVE, and not be locked. Every failure shows the same message, "Wrong username or password.", so the page never reveals whether an account exists.

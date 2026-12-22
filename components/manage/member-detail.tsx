@@ -5,19 +5,21 @@ import { notFound } from "next/navigation";
 import type { UserStatus } from "@/app/generated/prisma/client";
 import { DeviceActionButton } from "@/components/manage/device-actions";
 import { MemberActions } from "@/components/manage/member-actions";
-import { MemberAvatar, roleLabel, StatusPill } from "@/components/manage/member-row";
+import { MemberAvatar, StatusPill } from "@/components/manage/member-row";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   type ActiveSession,
   getMember,
   listActiveSessions,
-  memberActionKind,
+  memberActions,
   listMemberPhones,
   type MemberPhone,
 } from "@/lib/store/members";
+import { listRoleChanges, type RoleHistoryEntry } from "@/lib/store/roles";
 import { formatPhone } from "@/lib/format/phone";
 import { timeAgo } from "@/lib/format/relative-time";
+import { roleLabel } from "@/lib/format/role";
 import { can } from "@/lib/auth/permissions";
 import { isDeviceExpired, requirePermission } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
@@ -120,6 +122,39 @@ function ActiveSessionsCard({
   );
 }
 
+function RoleHistoryCard({
+  changes,
+  dateFormat,
+}: {
+  changes: RoleHistoryEntry[];
+  dateFormat: Intl.DateTimeFormat;
+}) {
+  return (
+    <Card className="pb-0">
+      <CardHeader>
+        <CardTitle className="text-lg font-semibold">Role history</CardTitle>
+      </CardHeader>
+      <ul className="divide-y border-t">
+        {changes.map((change) => (
+          <li key={change.id} className="flex flex-col gap-0.5 px-4 py-3">
+            <p className="text-base font-medium">
+              {roleLabel(change.fromRole)} to {roleLabel(change.toRole)}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              By {change.changedBy.name}, {dateFormat.format(change.createdAt)}
+              {change.cancelledAt
+                ? " · Cancelled"
+                : change.appliedAt
+                  ? null
+                  : " · Waiting for a password"}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function BackLink() {
   return (
     <Link
@@ -145,14 +180,17 @@ export async function MemberDetail({ params }: { params: Promise<{ id: string }>
   const now = new Date();
   const isYou = id === user.id;
   const showPhones = isYou || can(user.role, "devices.manageOthers");
-  const [member, sessions, phones] = await Promise.all([
+  const [member, sessions, phones, roleChanges] = await Promise.all([
     getMember(user.storeId, id),
     showPhones ? listActiveSessions(user.storeId, id, session.id, now) : [],
     showPhones ? listMemberPhones(user.storeId, id) : [],
+    can(user.role, "members.changeRole") ? listRoleChanges(user.storeId, id) : [],
   ]);
   if (!member) notFound();
 
-  const kind = memberActionKind(user, member);
+  const actions = memberActions(user, member);
+  const hasActions = actions.canApprove || actions.canRemove || actions.roles.length > 0;
+  const waiting = roleChanges.find((change) => !change.appliedAt && !change.cancelledAt);
   const dateFormat = new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeZone: user.store.timezone,
@@ -181,15 +219,23 @@ export async function MemberDetail({ params }: { params: Promise<{ id: string }>
               <span className="text-sm text-muted-foreground">{roleLabel(member.role)}</span>
             </div>
           </div>
-          {kind ? (
+          {hasActions ? (
             <MemberActions
               userId={member.id}
               name={member.name}
-              kind={kind}
-              redirectTo="/manage/members"
+              role={member.role}
+              isYou={isYou}
+              actions={actions}
+              isWaiting={!!waiting}
             />
           ) : null}
         </div>
+        {waiting ? (
+          <p className="text-base text-muted-foreground">
+            Becomes {roleLabel(waiting.toRole).toLowerCase()} once they add an email and password.
+            They&apos;ll see how on their Pulls page.
+          </p>
+        ) : null}
       </div>
 
       <Card>
@@ -270,6 +316,10 @@ export async function MemberDetail({ params }: { params: Promise<{ id: string }>
             </ul>
           )}
         </Card>
+      ) : null}
+
+      {roleChanges.length > 0 ? (
+        <RoleHistoryCard changes={roleChanges} dateFormat={dateTimeFormat} />
       ) : null}
     </>
   );

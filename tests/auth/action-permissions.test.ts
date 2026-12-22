@@ -6,6 +6,8 @@ import { managerLoginAction } from "@/actions/manager-login.action";
 import {
   approveMemberAction,
   approvePinResetAction,
+  cancelRoleChangeAction,
+  changeMemberRoleAction,
   endMemberSessionAction,
   rejectMemberAction,
   rejectPinResetAction,
@@ -36,6 +38,7 @@ import {
   revokeMemberDevice,
 } from "@/lib/store/members";
 import { approvePinReset, rejectPinReset } from "@/lib/store/pin-resets";
+import { cancelRoleChange, changeMemberRole } from "@/lib/store/roles";
 import { rotateJoinLink } from "@/lib/store/store-invite";
 
 // The real guards and actions run; only the session row, cookies and the work behind an action are fake.
@@ -64,6 +67,7 @@ vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 vi.mock("@/lib/store/members", { spy: true });
 vi.mock("@/lib/store/pin-resets", { spy: true });
+vi.mock("@/lib/store/roles", { spy: true });
 vi.mock("@/lib/store/store-invite", { spy: true });
 vi.mock("@/lib/products/edit-requests", { spy: true });
 vi.mock("@/lib/products/store-products", { spy: true });
@@ -146,6 +150,8 @@ const manageTeam: Case[] = [
 
 const managerOnly: (Case & { moderator: string })[] = [
   { name: "remove a member", run: () => removeMemberAction(them), work: removeMember, moderator: "/manage" },
+  { name: "change a role", run: () => changeMemberRoleAction({ ...them, role: "MANAGER" }), work: changeMemberRole, moderator: "/manage" },
+  { name: "cancel a promotion", run: () => cancelRoleChangeAction(them), work: cancelRoleChange, moderator: "/manage" },
   { name: "rotate the join link", run: () => rotateJoinLinkAction(), work: rotateJoinLink, moderator: "/manage" },
   { name: "sign another member out", run: () => endMemberSessionAction(theirPhone), work: endMemberSession, moderator: "FORBIDDEN" },
   { name: "revoke another member's phone", run: () => revokeMemberDeviceAction(theirPhone), work: revokeMemberDevice, moderator: "FORBIDDEN" },
