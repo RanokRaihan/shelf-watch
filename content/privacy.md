@@ -12,7 +12,7 @@ This policy explains what information ShelfWatch collects, why, and what choices
 - **Store activity:** products scanned, pull dates, shelf locations, notes, suggested fixes, and who added, edited, pulled or skipped an item and when.
 - **Role changes:** who changed whose role in the store, and when.
 - **Sign-in records:** the phones or browsers trusted for your account, and when they were last used.
-- **Text messages:** if you turn on the daily pull text, when you turned it on, the wording you agreed to and the phone number you used. We also keep when each text or code was sent and whether it went out, failed or was stopped.
+- **Text messages:** each time you turn on the daily pull text, we save when you did, the wording you agreed to and the phone number you used. The codes we text you are stored only in a hashed form. We also keep when each text or code was sent and whether it went out, failed or was stopped.
 - **IP address:** used for a short time to limit repeated sign-in and sign-up tries.
 
 ## Camera
@@ -29,20 +29,20 @@ We use two cookies, both needed for signing in: one remembers that your phone is
 
 ## Who can see it
 
-- **Your store:** teammates can see your name and your activity on the shared list. Managers and moderators can also see your contact details. Managers can also see your trusted phones, active sessions and role changes.
-- **Service providers:** companies that host ShelfWatch and its database, Resend, which sends our account emails, and Twilio, which sends the daily pull text and phone codes. Twilio gets only the phone number and the text itself.
+- **Your store:** teammates can see your name and your activity on the shared list. Managers and moderators can also see your contact details. Managers can also see your trusted phones, active sessions and role changes, whether you get the daily pull text, and whether your last one was sent, failed or was stopped.
+- **Service providers:** companies that host ShelfWatch and its database, Resend, which sends our account emails, and Twilio, which sends the daily pull text and phone codes. From us, Twilio gets only the phone number and the text itself.
 - **Product databases:** when you scan a product we don't know, we send its barcode number to outside product databases. We don't send your name or account details.
 - **Legal reasons:** we may share information if the law requires it, or to protect people or the service.
 
 ## Text messages
 
-The daily pull text is optional and off until you turn it on yourself. Before the first text, we send a code to check that the number is yours.
+The daily pull text is for managers and moderators. It's optional and off until you turn it on yourself. Before the first one, we text you a code to check that the number is yours. If you change your number, texts stop until you turn them on again and verify the new one.
 
-We don't sell your phone number or your consent to get texts, and we don't share them for anyone's marketing. Outside your store, your phone number goes only to Twilio, which uses it to deliver our texts.
+We don't sell your phone number or your consent to get texts, and we don't share them for anyone's marketing. Outside your store, only the service providers listed above handle them for us: the companies that host ShelfWatch store them, and Twilio gets your phone number to deliver our texts.
 
 ## How long we keep it
 
-We keep your information while your account or store is in use. If your request to join is rejected, your account details are deleted. If you're removed from a store, you lose access, but your account details and past activity are kept as part of the store's records until you ask us to delete them.
+We keep your information while your account or store is in use. If your request to join is rejected, your account details are deleted. If you're removed from a store, you lose access, but your account details and past activity are kept as part of the store's records until you ask us to delete them. Turning off the daily pull text doesn't delete the record that you agreed to it; we keep that with your account details.
 
 ## Your choices
 

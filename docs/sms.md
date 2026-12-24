@@ -1,6 +1,6 @@
 # Daily pull text (Twilio)
 
-A manager picks a send time on `/manage/settings`. Managers and moderators turn on their own text there, after proving their number with a texted code; a manager can only turn other people's off. On days with something due today or overdue, each person who's on gets one text with the counts, up to 3 names and a link to `/pulls`. The code is in `lib/sms/`; why it's built this way is in `docs/decisions.md` (Texts).
+A manager picks a send time on `/manage/settings`. Managers and moderators turn on their own text there, after proving their number with a texted code; a manager can only turn other people's off. On days with something due today or overdue, each person who's on gets one text with the counts, up to 3 names and a link to `/pulls`. The code is in `lib/sms/`; why it's built this way is in `docs/decisions.md` (Texts). How people agree to texts, step by step, is in `docs/sms-consent.md`.
 
 ## To do
 
