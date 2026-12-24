@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { Role } from "@/app/generated/prisma/client";
 import { db } from "@/lib/db";
 import { addDays, dayToDbDate, todayIn } from "@/lib/pulls/pull-dates";
-import { sendDuePullTexts, setMemberPullTexts } from "@/lib/sms/pull-texts";
+import { getPullTextSettings, sendDuePullTexts, turnOffMemberPullTexts } from "@/lib/sms/pull-texts";
 import { sendSms } from "@/lib/sms/send-sms";
 import { localMinuteIn } from "@/lib/sms/send-time";
 import { changeMemberRole } from "@/lib/store/roles";
@@ -30,12 +30,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("daily pull texts (database)", (
 
   async function person(role: Role, pullTexts = true) {
     next += 1;
+    const phone = `+1215555${String(3000 + next)}`;
     return db.user.create({
       data: {
         storeId,
         name: `Texter ${next}`,
         username: `pull_texts_test_${next}`,
-        phone: `+1215555${String(3000 + next)}`,
+        phone,
+        verifiedPhone: phone,
         pinHash: "x",
         passwordHash: "hash",
         status: "ACTIVE",
@@ -160,11 +162,28 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("daily pull texts (database)", (
     });
   });
 
-  it("refuses associates and clears the toggle when someone is demoted", async () => {
+  it("never texts an unverified number, or one that changed since", async () => {
     const manager = await person("MANAGER");
-    const associate = await person("ASSOCIATE", false);
-    await expect(setMemberPullTexts({ storeId }, associate.id, true)).rejects.toThrow(/managers and moderators/);
+    const moderator = await person("MODERATOR");
+    await db.user.update({ where: { id: manager.id }, data: { verifiedPhone: null } });
+    await db.user.update({ where: { id: moderator.id }, data: { phone: "+12155552999" } });
+    await pull(manager.id, today(), "Milk");
+    await setSendTime();
+    expect(await sendDuePullTexts()).toMatchObject({ sent: 0 });
+    expect(sendSms).not.toHaveBeenCalled();
+    const { members } = await getPullTextSettings(storeId);
+    expect(members.map((member) => member.on)).toEqual([false, false]);
+  });
 
+  it("lets a manager turn off only people in their store", async () => {
+    const moderator = await person("MODERATOR");
+    await expect(turnOffMemberPullTexts({ storeId: "other" }, moderator.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await turnOffMemberPullTexts({ storeId }, moderator.id);
+    expect((await db.user.findUniqueOrThrow({ where: { id: moderator.id } })).pullTexts).toBe(false);
+  });
+
+  it("turns texts off when someone is demoted", async () => {
+    const manager = await person("MANAGER");
     const moderator = await person("MODERATOR");
     await changeMemberRole({ storeId, userId: manager.id, deviceId: "none" }, moderator.id, "ASSOCIATE");
     expect((await db.user.findUniqueOrThrow({ where: { id: moderator.id } })).pullTexts).toBe(false);

@@ -1,10 +1,17 @@
+import { OwnPullTextCard } from "@/components/manage/own-pull-text-card";
 import { PullTextSettings, type PullTextRow } from "@/components/manage/pull-text-settings";
-import { requirePermission } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
+import { requirePermission, type AuthContext } from "@/lib/auth/session";
 import { formatDayLabel } from "@/lib/format/calendar-day";
 import { roleLabel } from "@/lib/format/role";
 import { minuteLabel } from "@/lib/format/time-of-day";
 import { dbDateToDay, todayIn } from "@/lib/pulls/pull-dates";
-import { getPullTextSettings, type LastText } from "@/lib/sms/pull-texts";
+import { getOwnPullTexts, restartHelp } from "@/lib/sms/pull-text-opt-in";
+import {
+  getPullTextSettings,
+  type LastText,
+  type PullTextSettings as PullTextSettingsData,
+} from "@/lib/sms/pull-texts";
 import { MONTHLY_SEGMENT_LIMIT, TIME_STEP_MINUTES } from "@/lib/sms/sms-config";
 
 function timeIn(timezone: string, date: Date): string {
@@ -41,10 +48,31 @@ const TIME_OPTIONS = [
   }),
 ];
 
-// Store settings: for now only the daily pull text. Reads the session, so render it inside Suspense.
+// Your own daily text, and for managers the store's. Reads the session, so render it inside Suspense.
 export async function SettingsContent() {
-  const { user } = await requirePermission("store.settings", { next: "/manage/settings" });
-  const settings = await getPullTextSettings(user.storeId);
+  const { user } = await requirePermission("pullTexts.receive", { next: "/manage/settings" });
+  const isStoreManager = can(user.role, "store.settings");
+  const [own, settings] = await Promise.all([
+    getOwnPullTexts(user.id),
+    isStoreManager ? getPullTextSettings(user.storeId) : null,
+  ]);
+
+  return (
+    <>
+      <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+      <OwnPullTextCard {...own} restartHelp={restartHelp()} />
+      {settings ? <StoreTexts settings={settings} user={user} /> : null}
+    </>
+  );
+}
+
+function StoreTexts({
+  settings,
+  user,
+}: {
+  settings: PullTextSettingsData;
+  user: AuthContext["user"];
+}) {
   const today = todayIn(user.store.timezone);
 
   const rows: PullTextRow[] = settings.members.map((member) => ({
@@ -52,21 +80,19 @@ export async function SettingsContent() {
     name: member.name,
     role: roleLabel(member.role),
     on: member.on,
-    status: lastTextLabel(member.last, user.store.timezone, today),
+    isYou: member.id === user.id,
+    status: member.on ? `On · ${lastTextLabel(member.last, user.store.timezone, today)}` : "Off",
   }));
 
   return (
-    <>
-      <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-      <PullTextSettings
-        minute={settings.minute}
-        timeOptions={TIME_OPTIONS}
-        rows={rows}
-        sentThisMonth={settings.sentThisMonth}
-        limitReached={settings.limitReached}
-        monthlyLimit={MONTHLY_SEGMENT_LIMIT}
-      />
-    </>
+    <PullTextSettings
+      minute={settings.minute}
+      timeOptions={TIME_OPTIONS}
+      rows={rows}
+      sentThisMonth={settings.sentThisMonth}
+      limitReached={settings.limitReached}
+      monthlyLimit={MONTHLY_SEGMENT_LIMIT}
+    />
   );
 }
 
@@ -77,16 +103,8 @@ export function SettingsSkeleton() {
       <div className="flex flex-col gap-4 rounded-xl p-4 ring-1 ring-foreground/10">
         <div className="h-6 w-40 animate-pulse rounded-md bg-muted" />
         <div className="h-4 w-full max-w-md animate-pulse rounded-md bg-muted" />
+        <div className="h-16 w-full animate-pulse rounded-md bg-muted" />
         <div className="h-12 w-48 animate-pulse rounded-lg bg-muted" />
-        {[0, 1].map((i) => (
-          <div key={i} className="flex items-center gap-3 py-2">
-            <div className="size-5 animate-pulse rounded bg-muted" />
-            <div className="flex flex-1 flex-col gap-1.5">
-              <div className="h-5 w-36 animate-pulse rounded-md bg-muted" />
-              <div className="h-4 w-48 animate-pulse rounded-md bg-muted" />
-            </div>
-          </div>
-        ))}
       </div>
     </div>
   );

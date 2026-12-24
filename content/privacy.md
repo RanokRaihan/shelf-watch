@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: December 22, 2026
+Last updated: December 24, 2026
 
 This policy explains what information ShelfWatch collects, why, and what choices you have. ShelfWatch is run by Ranok Raihan (ranokLab), referred to below as "we" or "us".
 
@@ -12,7 +12,7 @@ This policy explains what information ShelfWatch collects, why, and what choices
 - **Store activity:** products scanned, pull dates, shelf locations, notes, suggested fixes, and who added, edited, pulled or skipped an item and when.
 - **Role changes:** who changed whose role in the store, and when.
 - **Sign-in records:** the phones or browsers trusted for your account, and when they were last used.
-- **Text messages:** if a manager turns on the daily pull text for you, when each text was sent and whether it went out, failed or was stopped.
+- **Text messages:** if you turn on the daily pull text, when you turned it on, the wording you agreed to and the phone number you used. We also keep when each text or code was sent and whether it went out, failed or was stopped.
 - **IP address:** used for a short time to limit repeated sign-in and sign-up tries.
 
 ## Camera
@@ -21,7 +21,7 @@ If you allow it, ShelfWatch uses your camera to read barcodes. The video is proc
 
 ## How we use it
 
-We use this information to run ShelfWatch, sign you in, show your team a shared list, send account emails such as verification codes and password resets, send the daily pull text to managers and moderators a manager has turned it on for, keep accounts secure, and fix problems. We don't sell your information, show ads or use advertising trackers.
+We use this information to run ShelfWatch, sign you in, show your team a shared list, send account emails such as verification codes and password resets, send the daily pull text to managers and moderators who turned it on, keep accounts secure, and fix problems. We don't sell your information, show ads or use advertising trackers.
 
 ## Cookies and browser storage
 
@@ -30,9 +30,15 @@ We use two cookies, both needed for signing in: one remembers that your phone is
 ## Who can see it
 
 - **Your store:** teammates can see your name and your activity on the shared list. Managers and moderators can also see your contact details. Managers can also see your trusted phones, active sessions and role changes.
-- **Service providers:** companies that host ShelfWatch and its database, Resend, which sends our account emails, and Twilio, which sends the daily pull text. Twilio gets only the phone number and the text itself.
+- **Service providers:** companies that host ShelfWatch and its database, Resend, which sends our account emails, and Twilio, which sends the daily pull text and phone codes. Twilio gets only the phone number and the text itself.
 - **Product databases:** when you scan a product we don't know, we send its barcode number to outside product databases. We don't send your name or account details.
 - **Legal reasons:** we may share information if the law requires it, or to protect people or the service.
+
+## Text messages
+
+The daily pull text is optional and off until you turn it on yourself. Before the first text, we send a code to check that the number is yours.
+
+We don't sell your phone number or your consent to get texts, and we don't share them for anyone's marketing. Outside your store, your phone number goes only to Twilio, which uses it to deliver our texts.
 
 ## How long we keep it
 
@@ -40,7 +46,7 @@ We keep your information while your account or store is in use. If your request 
 
 ## Your choices
 
-If you get the daily pull text, reply STOP to any text to stop them, or ask your manager to turn them off. Reply START to get them again.
+If you get the daily pull text, you can turn it off in Settings or reply STOP to any text. A manager can also turn it off for you. After replying STOP, reply START to get texts again.
 
 You can ask to see, correct or delete your information by contacting us through [ranokraihan.com](https://ranokraihan.com). We may need to confirm who you are first, and may keep what the law requires.
 

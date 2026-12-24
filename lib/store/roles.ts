@@ -36,6 +36,7 @@ export async function applyRole(tx: Tx, userId: string, role: Role): Promise<voi
   }
   if (!can(role, "pullTexts.receive")) {
     await tx.user.update({ where: { id: userId }, data: { pullTexts: false } });
+    await tx.phoneVerification.deleteMany({ where: { userId } });
   }
 }
 

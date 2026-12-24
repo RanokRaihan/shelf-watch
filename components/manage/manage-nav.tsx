@@ -6,7 +6,6 @@ import { ManageTabs } from "@/components/manage/manage-tabs";
 import { countPendingEditRequests } from "@/lib/products/edit-requests";
 import { countPendingMembers } from "@/lib/store/members";
 import { countPinResets } from "@/lib/store/pin-resets";
-import { can } from "@/lib/auth/permissions";
 import { getSession, hasManagerAccess } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 
@@ -22,10 +21,7 @@ async function ManageNavContent() {
   ]);
   return (
     <>
-      <ManageTabs
-        badges={{ "/manage/members": members + pinResets, "/manage/products": requests }}
-        showSettings={can(auth.user.role, "store.settings")}
-      />
+      <ManageTabs badges={{ "/manage/members": members + pinResets, "/manage/products": requests }} />
       <LockButton />
     </>
   );

@@ -38,8 +38,8 @@ This table is the source of truth. The code for it is `lib/auth/permissions.ts`;
 | Disable or remove members | Yes | No | No |
 | See, sign out or revoke another member's devices | Yes | No | No |
 | See, share or rotate the join link | Yes | No | No |
-| Change store settings (daily pull text time and who gets it) | Yes | No | No |
-| Get the daily pull text, once a manager turns it on | Yes | Yes | No |
+| Turn on or off their own daily pull text | Yes | Yes | No |
+| Change store settings (daily pull text time, turn off someone else's texts) | Yes | No | No |
 
 - The server checks every page and action. The UI also hides what someone can't use.
 - Everyone can act only on their own store's data.

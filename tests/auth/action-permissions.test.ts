@@ -20,6 +20,14 @@ import {
   requestProductEditAction,
   updateStoreProductAction,
 } from "@/actions/product-edit.action";
+import {
+  changePhoneAction,
+  confirmPhoneCodeAction,
+  setPullTextTimeAction,
+  turnOffMemberPullTextsAction,
+  turnOffPullTextsAction,
+  turnOnPullTextsAction,
+} from "@/actions/pull-texts.action";
 import { deletePullItemAction, markPullItemAction, undoPullItemAction } from "@/actions/pulls.action";
 import { createProductAction, createPullItemAction, lookUpBarcodeAction } from "@/actions/scan.action";
 import { rotateJoinLinkAction } from "@/actions/store-invite.action";
@@ -30,6 +38,13 @@ import { approveEditRequest, createEditRequest, dismissEditRequest } from "@/lib
 import { lookUpStoreProduct, saveStoreProduct } from "@/lib/products/products";
 import { updateStoreProduct } from "@/lib/products/store-products";
 import { createPullItem, deletePullItem, markPullItem, undoPullItem } from "@/lib/pulls/pull-items";
+import {
+  changeOwnPhone,
+  confirmPhoneCode,
+  turnOffOwnPullTexts,
+  turnOnOwnPullTexts,
+} from "@/lib/sms/pull-text-opt-in";
+import { setPullTextTime, turnOffMemberPullTexts } from "@/lib/sms/pull-texts";
 import {
   approveMember,
   endMemberSession,
@@ -74,6 +89,8 @@ vi.mock("@/lib/products/store-products", { spy: true });
 vi.mock("@/lib/products/products", { spy: true });
 vi.mock("@/lib/pulls/pull-items", { spy: true });
 vi.mock("@/lib/auth/email-verification", { spy: true });
+vi.mock("@/lib/sms/pull-text-opt-in", { spy: true });
+vi.mock("@/lib/sms/pull-texts", { spy: true });
 
 type Overrides = {
   hasPassword?: boolean;
@@ -146,6 +163,10 @@ const manageTeam: Case[] = [
   { name: "approve an edit request", run: () => approveEditRequestAction({ requestId: "r" }), work: approveEditRequest },
   { name: "dismiss an edit request", run: () => dismissEditRequestAction({ requestId: "r" }), work: dismissEditRequest },
   { name: "change own email", run: () => changeEmailAction({ email: "me@example.com" }), work: changeUnverifiedEmail },
+  { name: "turn on own texts", run: () => turnOnPullTextsAction(), work: turnOnOwnPullTexts },
+  { name: "confirm own phone code", run: () => confirmPhoneCodeAction({ code: "123456" }), work: confirmPhoneCode },
+  { name: "turn off own texts", run: () => turnOffPullTextsAction(), work: turnOffOwnPullTexts },
+  { name: "change own number", run: () => changePhoneAction({ phone: "2155550123" }), work: changeOwnPhone },
 ];
 
 const managerOnly: (Case & { moderator: string })[] = [
@@ -153,6 +174,8 @@ const managerOnly: (Case & { moderator: string })[] = [
   { name: "change a role", run: () => changeMemberRoleAction({ ...them, role: "MANAGER" }), work: changeMemberRole, moderator: "/manage" },
   { name: "cancel a promotion", run: () => cancelRoleChangeAction(them), work: cancelRoleChange, moderator: "/manage" },
   { name: "rotate the join link", run: () => rotateJoinLinkAction(), work: rotateJoinLink, moderator: "/manage" },
+  { name: "set the text time", run: () => setPullTextTimeAction({ minute: 450 }), work: setPullTextTime, moderator: "/manage" },
+  { name: "turn off someone's texts", run: () => turnOffMemberPullTextsAction(them), work: turnOffMemberPullTexts, moderator: "/manage" },
   { name: "sign another member out", run: () => endMemberSessionAction(theirPhone), work: endMemberSession, moderator: "FORBIDDEN" },
   { name: "revoke another member's phone", run: () => revokeMemberDeviceAction(theirPhone), work: revokeMemberDevice, moderator: "FORBIDDEN" },
 ];
@@ -199,9 +222,9 @@ describe.each(manageTeam)("managers and moderators may $name", ({ run, work }) =
 
   it.each(["MANAGER", "MODERATOR"] as const)("%s needs the password again without access", async (role) => {
     signIn(role, { managerUntil: null });
-    expect(await outcome(run)).toBe("/manage/login");
+    expect(await outcome(run)).toMatch(/^\/manage\/login/);
     signIn(role, { managerUntil: new Date(Date.now() - 1) });
-    expect(await outcome(run)).toBe("/manage/login");
+    expect(await outcome(run)).toMatch(/^\/manage\/login/);
     expect(work).not.toHaveBeenCalled();
   });
 });
@@ -217,6 +240,15 @@ describe.each(managerOnly)("only a manager may $name", ({ run, work, moderator }
     signIn(role, { hasPassword: true });
     expect(await outcome(run)).toBe(expected);
     expect(work).not.toHaveBeenCalled();
+  });
+});
+
+describe("own texts", () => {
+  it("always act on the signed-in person", async () => {
+    signIn("MODERATOR");
+    const forged = turnOnPullTextsAction as unknown as (input: object) => Promise<unknown>;
+    expect(await outcome(() => forged({ userId: "them" }))).toBe("ok");
+    expect(turnOnOwnPullTexts).toHaveBeenCalledExactlyOnceWith("me");
   });
 });
 

@@ -49,7 +49,8 @@ model User {
   failedPasswordAttempts Int                  @default(0)
   passwordLockedUntil    DateTime?
   approvedAt             DateTime?
-  pullTexts              Boolean              @default(false) // a manager turned the daily pull text on
+  verifiedPhone          String? // the number they proved with a texted code; verified only while it equals `phone`
+  pullTexts              Boolean              @default(false) // they turned their own daily pull text on
   createdAt              DateTime             @default(now())
   updatedAt              DateTime             @updatedAt
   invites                StoreInvite[]
@@ -65,16 +66,19 @@ model User {
   roleChanges            RoleChange[]         @relation("RoleChangeUser")
   roleChangesMade        RoleChange[]         @relation("RoleChangeChangedBy")
   textMessages           TextMessage[]
+  phoneVerification      PhoneVerification?
+  pullTextConsents       PullTextConsent[]
 }
 
-// One daily pull text per person per store day: the send log, the once-a-day guard and the monthly cap.
+// Every text we send: the log and the monthly cap. Daily pull texts have a day, one per person per store day.
 model TextMessage {
   id        String            @id @default(cuid())
   storeId   String
   store     Store             @relation(fields: [storeId], references: [id])
   userId    String
   user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  day       DateTime          @db.Date // the store's day it was for
+  kind      TextMessageKind   @default(PULL_TEXT)
+  day       DateTime?         @db.Date // the store's day a pull text was for; null for a code
   status    TextMessageStatus
   segments  Int               @default(0)
   twilioSid String?
@@ -84,6 +88,29 @@ model TextMessage {
   @@unique([userId, day])
   @@index([createdAt])
   @@index([storeId, createdAt])
+}
+
+// The one active phone code of a user; a new code replaces it.
+model PhoneVerification {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone     String // the number the code was sent to
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+// Proof of consent: one row each time someone turns their daily pull text on. Never edited.
+model PullTextConsent {
+  id       String   @id @default(cuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone    String
+  wording  String // the text they agreed to
+  agreedAt DateTime @default(now())
+
+  @@index([userId, agreedAt])
 }
 
 // Who changed whose role. With both dates null it waits for the person to add an email and password.
@@ -289,6 +316,11 @@ enum Role {
   MANAGER
   MODERATOR
   ASSOCIATE
+}
+
+enum TextMessageKind {
+  PULL_TEXT
+  PHONE_CODE
 }
 
 enum TextMessageStatus {

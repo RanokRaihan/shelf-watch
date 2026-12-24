@@ -279,6 +279,7 @@ export async function removeMember(
       data: { status: "DISABLED", pullTexts: false },
     });
     await cancelOpenRoleChange(tx, member.id);
+    await tx.phoneVerification.deleteMany({ where: { userId: member.id } });
     await tx.pinResetRequest.deleteMany({ where: { userId: member.id } });
     await tx.session.deleteMany({ where: { userId: member.id } });
     await tx.device.updateMany({

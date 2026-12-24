@@ -13,11 +13,6 @@ const everydayPermissions = {
   "account.own": EVERYONE,
 } satisfies Record<string, readonly Role[]>;
 
-// Who may receive something; not an action, so no session is needed.
-const audiencePermissions = {
-  "pullTexts.receive": MANAGE_TEAM,
-} satisfies Record<string, readonly Role[]>;
-
 // Need a recent password too: check these with `requirePermission()`.
 const managePermissions = {
   "manage.open": MANAGE_TEAM,
@@ -25,6 +20,8 @@ const managePermissions = {
   "members.approve": MANAGE_TEAM,
   "pinResets.handle": MANAGE_TEAM,
   "products.edit": MANAGE_TEAM,
+  // Get the daily pull text, and turn your own on or off.
+  "pullTexts.receive": MANAGE_TEAM,
   "members.changeRole": MANAGER,
   "members.remove": MANAGER,
   "devices.manageOthers": MANAGER,
@@ -34,14 +31,12 @@ const managePermissions = {
 
 const permissions: Record<Permission, readonly Role[]> = {
   ...everydayPermissions,
-  ...audiencePermissions,
   ...managePermissions,
 };
 
 export type ManagePermission = keyof typeof managePermissions;
 export type Permission =
   | keyof typeof everydayPermissions
-  | keyof typeof audiencePermissions
   | ManagePermission;
 
 export function can(role: Role, permission: Permission): boolean {

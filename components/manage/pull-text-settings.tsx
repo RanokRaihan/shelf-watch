@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { setMemberPullTextsAction, setPullTextTimeAction } from "@/actions/pull-texts.action";
+import { setPullTextTimeAction, turnOffMemberPullTextsAction } from "@/actions/pull-texts.action";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -21,56 +21,60 @@ export type PullTextRow = {
   name: string;
   role: string;
   on: boolean;
-  // Already formatted on the server ("Texted today at 7:30 AM").
+  isYou: boolean;
+  // Already formatted on the server ("On · Texted today at 7:30 AM").
   status: string;
 };
 
 type TimeOption = { value: string; label: string };
 
-function MemberToggle({ row }: { row: PullTextRow }) {
+function MemberRow({ row }: { row: PullTextRow }) {
   const router = useRouter();
-  const [checked, setChecked] = useState(row.on);
   const [isPending, startTransition] = useTransition();
-  const id = `pull-text-${row.id}`;
 
-  function onChange(next: boolean) {
-    setChecked(next);
+  function turnOff() {
     startTransition(async () => {
-      const result = await setMemberPullTextsAction({ userId: row.id, on: next });
+      const result = await turnOffMemberPullTextsAction({ userId: row.id });
       // No result: manager access ran out and the action redirected.
       if (!result) return;
-      if (!result.ok) {
-        setChecked(!next);
-        toast.error(result.error.message);
-      } else {
+      if (result.ok) {
         toast.success(result.message);
+      } else {
+        toast.error(result.error.message);
+        router.refresh();
       }
-      router.refresh();
     });
   }
 
   return (
-    <li>
-      <Label htmlFor={id} className="flex min-h-14 cursor-pointer items-center gap-3 py-2 font-normal">
-        <Checkbox
-          id={id}
-          checked={checked}
-          disabled={isPending}
-          onCheckedChange={(value) => onChange(value === true)}
-          className="size-5"
-        />
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-base font-medium">
-            {row.name} <span className="font-normal text-muted-foreground">· {row.role}</span>
+    <li className="flex min-h-14 items-center justify-between gap-3 py-2">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-base font-medium wrap-anywhere">
+          {row.name}{" "}
+          <span className="font-normal text-muted-foreground">
+            · {row.role}
+            {row.isYou ? " · You" : ""}
           </span>
-          <span className="text-sm text-muted-foreground">{row.status}</span>
         </span>
-      </Label>
+        <span className="text-sm text-muted-foreground">{row.status}</span>
+      </div>
+      {row.on && !row.isYou ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-12 shrink-0 text-base"
+          disabled={isPending}
+          aria-label={`Turn off texts for ${row.name}`}
+          onClick={turnOff}
+        >
+          {isPending ? "Turning off…" : "Turn off"}
+        </Button>
+      ) : null}
     </li>
   );
 }
 
-// The daily pull text card: the store's send time and who gets it. Only managers see it.
+// The store's send time and who gets the text. Only managers see it.
 export function PullTextSettings({
   minute,
   timeOptions,
@@ -100,17 +104,19 @@ export function PullTextSettings({
       if (!result.ok) {
         setValue(previous);
         toast.error(result.error.message);
+        router.refresh();
       } else {
         toast.success(result.message);
       }
-      router.refresh();
     });
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Daily pull text</CardTitle>
+        <CardTitle className="text-lg">
+          <h2>Store texts</h2>
+        </CardTitle>
         <CardDescription>
           One text a day with how many items to pull today, the first few names and any overdue
           items. It&apos;s only sent on days with something to pull.
@@ -139,11 +145,11 @@ export function PullTextSettings({
         <div className="flex flex-col gap-1">
           <h3 className="text-base font-semibold">Who gets it</h3>
           <p className="text-sm text-muted-foreground">
-            Managers and moderators only. Replying STOP stops their texts.
+            Managers and moderators turn on their own texts here in Settings. You can only turn them off.
           </p>
           <ul className="mt-1 divide-y">
             {rows.map((row) => (
-              <MemberToggle key={`${row.id}-${row.on}`} row={row} />
+              <MemberRow key={row.id} row={row} />
             ))}
           </ul>
         </div>

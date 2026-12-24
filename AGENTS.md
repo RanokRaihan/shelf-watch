@@ -72,7 +72,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - File names: kebab-case base name plus a dot role suffix (`store-invite.action.ts`). Don't use `_` (a leading `_` marks a private folder in `app/`).
 - Keep `page.tsx` and `layout.tsx` thin: metadata, the page shell, `Suspense` boundaries, and composing components. A section's skeleton is exported from the same file as the section.
 - Use shadcn components and theme tokens (`bg-background`, `bg-muted`, `bg-primary`, `text-muted-foreground`, …). No hardcoded colors, and `primary` is the only accent. Exception: the QR code, product barcodes and their printed text are fixed black on white so they stay scannable, and the camera frame, scrim and spinner over live video are fixed black/white. Emails (`lib/email/`) use hex copies of the light theme, since mail apps can't read tokens.
-- `components/ui/` has only `button`, `input`, `label`, `card`, `separator`, `field`, `select`, `sonner`, `dropdown-menu`, `alert-dialog`, `popover`, `calendar`, `collapsible`, `checkbox`, `toggle`, `toggle-group`. Add more only when asked.
+- `components/ui/` has only `button`, `input`, `label`, `card`, `separator`, `field`, `select`, `sonner`, `dropdown-menu`, `alert-dialog`, `popover`, `calendar`, `collapsible`, `checkbox`, `toggle`, `toggle-group`, `switch`. Add more only when asked.
 - `button` and `input` keep shadcn's stock sizes (button `h-8`, `sm` `h-7`, `lg` `h-9`; input `h-8`). Set phone-first touch sizes where they're used with `className` (`h-12 text-base`).
 - Don't change theme colors or radius in `app/globals.css`; Ranok sets those.
 - Comments: only when the code isn't clear on its own, one short line. No multi-line or block comments.
@@ -134,9 +134,12 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 
 ### Texts
 
+- Only the person can turn on their own texts (`lib/sms/pull-text-opt-in.ts`); never set `User.pullTexts` to true anywhere else.
+- A number is verified only while `User.verifiedPhone` equals `User.phone`. Pick recipients with `gettingPullTexts()`.
+- Send texts through `reserveText()` and `sendReservedText()` (`lib/sms/text-log.ts`), so they count toward the monthly limit.
 - Keep texts to one 160-character GSM-7 segment: run text through `toGsm()` (`lib/sms/pull-text-message.ts`). One emoji or curly quote switches the whole text to UCS-2 (70 characters a segment).
 - `MONTHLY_SEGMENT_LIMIT` counts Twilio segments, not texts, across all stores. Only SENT and PENDING rows count.
-- `TextMessage` is unique per person and store day: insert the row before sending, so two cron runs can't text twice.
+- `TextMessage` is unique per person and store day (`day` is null for codes): insert the row before sending, so two cron runs can't text twice.
 
 ### Phones and browsers
 

@@ -1,6 +1,6 @@
 # Terms and Conditions
 
-Last updated: December 22, 2026
+Last updated: December 24, 2026
 
 These terms cover your use of ShelfWatch, a tool that helps store teams track when products need to come off the shelf. ShelfWatch is run by Ranok Raihan (ranokLab), referred to below as "we" or "us".
 
@@ -18,7 +18,9 @@ The person who creates a store is its manager. Managers can approve, reject and 
 
 ## Daily pull text
 
-A manager can choose to send managers and moderators of their store a text message on days with items to pull, with how many items are due, a few of their names and a link to ShelfWatch. Only a manager can turn it on or off for someone; by accepting these terms as a manager or moderator, you agree to get these texts at the phone number on your account when a manager turns them on. It's at most one text a day, about your store's work only, never marketing. Reply STOP to any text to stop them, and START to get them again. Message and data rates may apply. Texts may be late, missing or paused (for example when our monthly text limit is reached), so don't rely on them alone: the pull list in ShelfWatch is always the full picture.
+Managers and moderators can choose to get a text message on days with items to pull, with how many items are due, a few of their names and a link to ShelfWatch. It's optional and off until you turn it on yourself in Settings and enter the code we text you. Using ShelfWatch doesn't depend on it. A manager picks the time and can turn off your texts, but can't turn them on for you.
+
+It's at most one text a day, about your store's work only, never marketing. You may also get a code by text when you verify your number. Message and data rates may apply. Reply STOP to any text to stop them, START to get them again, and HELP for help. Texts may be late, missing or paused (for example when our monthly text limit is reached), so don't rely on them alone: the pull list in ShelfWatch is always the full picture.
 
 ## Acceptable use
 
