@@ -13,6 +13,11 @@ const everydayPermissions = {
   "account.own": EVERYONE,
 } satisfies Record<string, readonly Role[]>;
 
+// Who may receive something; not an action, so no session is needed.
+const audiencePermissions = {
+  "pullTexts.receive": MANAGE_TEAM,
+} satisfies Record<string, readonly Role[]>;
+
 // Need a recent password too: check these with `requirePermission()`.
 const managePermissions = {
   "manage.open": MANAGE_TEAM,
@@ -29,11 +34,15 @@ const managePermissions = {
 
 const permissions: Record<Permission, readonly Role[]> = {
   ...everydayPermissions,
+  ...audiencePermissions,
   ...managePermissions,
 };
 
 export type ManagePermission = keyof typeof managePermissions;
-export type Permission = keyof typeof everydayPermissions | ManagePermission;
+export type Permission =
+  | keyof typeof everydayPermissions
+  | keyof typeof audiencePermissions
+  | ManagePermission;
 
 export function can(role: Role, permission: Permission): boolean {
   return permissions[permission].includes(role);

@@ -274,7 +274,10 @@ export async function removeMember(
       throw new AppError("CONFLICT", "This person isn't an active member.");
     }
     const now = new Date();
-    await tx.user.update({ where: { id: member.id }, data: { status: "DISABLED" } });
+    await tx.user.update({
+      where: { id: member.id },
+      data: { status: "DISABLED", pullTexts: false },
+    });
     await cancelOpenRoleChange(tx, member.id);
     await tx.pinResetRequest.deleteMany({ where: { userId: member.id } });
     await tx.session.deleteMany({ where: { userId: member.id } });

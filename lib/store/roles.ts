@@ -34,6 +34,9 @@ export async function applyRole(tx: Tx, userId: string, role: Role): Promise<voi
   if (!can(role, "manage.open")) {
     await tx.session.updateMany({ where: { userId }, data: { managerUntil: null } });
   }
+  if (!can(role, "pullTexts.receive")) {
+    await tx.user.update({ where: { id: userId }, data: { pullTexts: false } });
+  }
 }
 
 /**

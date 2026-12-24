@@ -18,6 +18,7 @@ model Store {
   location        String?
   timezone        String        @default("America/New_York")
   defaultLeadDays Int           @default(7)
+  pullTextMinute  Int? // daily pull text time, minutes after local midnight; null = off
   createdAt       DateTime      @default(now())
   users           User[]
   invites         StoreInvite[]
@@ -27,6 +28,7 @@ model Store {
   storeProducts StoreProduct[]
   editRequests  ProductEditRequest[]
   roleChanges   RoleChange[]
+  textMessages  TextMessage[]
 }
 
 model User {
@@ -47,6 +49,7 @@ model User {
   failedPasswordAttempts Int                  @default(0)
   passwordLockedUntil    DateTime?
   approvedAt             DateTime?
+  pullTexts              Boolean              @default(false) // a manager turned the daily pull text on
   createdAt              DateTime             @default(now())
   updatedAt              DateTime             @updatedAt
   invites                StoreInvite[]
@@ -61,6 +64,26 @@ model User {
   pinResetRequest        PinResetRequest?
   roleChanges            RoleChange[]         @relation("RoleChangeUser")
   roleChangesMade        RoleChange[]         @relation("RoleChangeChangedBy")
+  textMessages           TextMessage[]
+}
+
+// One daily pull text per person per store day: the send log, the once-a-day guard and the monthly cap.
+model TextMessage {
+  id        String            @id @default(cuid())
+  storeId   String
+  store     Store             @relation(fields: [storeId], references: [id])
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       DateTime          @db.Date // the store's day it was for
+  status    TextMessageStatus
+  segments  Int               @default(0)
+  twilioSid String?
+  error     String?
+  createdAt DateTime          @default(now())
+
+  @@unique([userId, day])
+  @@index([createdAt])
+  @@index([storeId, createdAt])
 }
 
 // Who changed whose role. With both dates null it waits for the person to add an email and password.
@@ -266,6 +289,14 @@ enum Role {
   MANAGER
   MODERATOR
   ASSOCIATE
+}
+
+enum TextMessageStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED_LIMIT
+  OPTED_OUT
 }
 
 enum UserStatus {

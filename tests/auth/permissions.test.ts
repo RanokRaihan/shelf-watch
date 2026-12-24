@@ -12,6 +12,7 @@ const TABLE: Record<Permission, [boolean, boolean, boolean]> = {
   "pulls.view": [YES, YES, YES],
   "products.suggest": [YES, YES, YES],
   "account.own": [YES, YES, YES],
+  "pullTexts.receive": [YES, YES, NO],
   "manage.open": [YES, YES, NO],
   "members.view": [YES, YES, NO],
   "members.approve": [YES, YES, NO],

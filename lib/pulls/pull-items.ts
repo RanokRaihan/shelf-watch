@@ -152,6 +152,17 @@ export async function countPullBuckets(storeId: string, today: string): Promise<
   return { previous, today: todayCount, upcoming };
 }
 
+/** The first names on today's list, in list order, for the daily pull text. */
+export async function listTodayPullNames(storeId: string, today: string, take: number): Promise<string[]> {
+  const rows = await db.pullItem.findMany({
+    where: bucketWhere(storeId, "today", today),
+    orderBy: [{ pullDate: "asc" }, { createdAt: "asc" }],
+    select: { productName: true, product: { select: { name: true } } },
+    take,
+  });
+  return rows.map((row) => row.productName ?? productDisplayName(null, row.product.name));
+}
+
 export async function listPullItems(
   storeId: string,
   timezone: string,
