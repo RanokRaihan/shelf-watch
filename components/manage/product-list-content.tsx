@@ -7,7 +7,7 @@ import { SegmentLinks } from "@/components/manage/segment-links";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { requireManager } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { locationText } from "@/lib/format/location";
 import {
   listStoreProducts,
@@ -64,7 +64,7 @@ export async function ProductListContent({
   searchParams: Promise<{ q?: string | string[]; filter?: string | string[] }>;
 }) {
   const query = productListQuerySchema.parse(await searchParams);
-  const { user } = await requireManager({ next: listHref(query.q, query.filter) });
+  const { user } = await requirePermission("products.edit", { next: listHref(query.q, query.filter) });
   const { products, hasMore } = await listStoreProducts(user.storeId, query);
   const searching = query.q !== "" || query.filter !== "all";
 

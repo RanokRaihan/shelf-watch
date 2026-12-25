@@ -3,17 +3,9 @@ import Link from "next/link";
 
 import type { Role, UserStatus } from "@/app/generated/prisma/client";
 import { initials } from "@/lib/format/initials";
+import { roleLabel } from "@/lib/format/role";
 import type { MemberSummary } from "@/lib/store/members";
 import { cn } from "@/lib/utils";
-
-const roleLabels: Record<Role, string> = {
-  MANAGER: "Manager",
-  ASSOCIATE: "Associate",
-};
-
-export function roleLabel(role: Role): string {
-  return roleLabels[role];
-}
 
 // Small muted role label; Manager gets the primary tint so it stands out.
 export function RoleLabel({ role }: { role: Role }) {

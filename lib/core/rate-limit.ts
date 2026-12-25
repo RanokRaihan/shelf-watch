@@ -18,6 +18,20 @@ export const RATE_LIMITS = {
   lookupStore: { limit: 120, windowMs: MINUTE },
   productSaveStore: { limit: 60, windowMs: MINUTE },
   editRequestUser: { limit: 30, windowMs: HOUR },
+  emailCodeUser: { limit: 5, windowMs: HOUR },
+  emailCodeAddress: { limit: 5, windowMs: HOUR },
+  phoneCodeHour: { limit: 5, windowMs: HOUR },
+  phoneCodeDay: { limit: 10, windowMs: 24 * HOUR },
+  // All stores together, so codes can't use up the monthly text limit.
+  phoneCodeApp: { limit: 50, windowMs: 24 * HOUR },
+  phoneChangeUser: { limit: 10, windowMs: HOUR },
+  passwordResetIp: { limit: 5, windowMs: 15 * MINUTE },
+  passwordResetUser: { limit: 3, windowMs: HOUR },
+  passwordResetSaveIp: { limit: 10, windowMs: 15 * MINUTE },
+  pinResetUser: { limit: 5, windowMs: HOUR },
+  pinResetIp: { limit: 10, windowMs: 15 * MINUTE },
+  pinResetToken: { limit: 30, windowMs: HOUR },
+  pinResetNewPhone: { limit: 5, windowMs: HOUR },
 } satisfies Record<string, RateLimitRule>;
 
 // Wrong `/manage/login` passwords per user, across sessions (audit A3).

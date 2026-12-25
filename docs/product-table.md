@@ -88,10 +88,10 @@ Both writes are an `updateMany` whose `where` requires the row to still be `NOT_
 Key: `id` (cuid), unique on `(storeId, gtin)`. `gtin` is a foreign key to `Product`, so a `StoreProduct` can't exist without its `Product`.
 
 - `name`: the store's own name. It overrides `Product.name`. It's saved only when it differs from the shared name (`storeNameFor()`), and is `null` otherwise. That way the store "follows" the shared name unless it chose its own.
-- `itemNumber`: the store's SKU. Set by managers on the edit page. Searchable on the product list.
+- `itemNumber`: the store's SKU. Set by managers and moderators on the edit page. Searchable on the product list.
 - `categoryName`: in the schema, read by the pull list (it wins over `Product.category`), but nothing writes it yet.
-- `aisle`, `section`, `shelf`: where the item sits in this store. Written every time a pull item is saved, and by managers on the edit page.
-- `leadDays`: how many days before expiry this store pulls the item. Overrides `Store.defaultLeadDays`. Used to preselect the offset on the date form (7, 14, 30/31 and 60/61 match an offset; anything else preselects nothing). Set by managers.
+- `aisle`, `section`, `shelf`: where the item sits in this store. Written every time a pull item is saved, and by managers and moderators on the edit page.
+- `leadDays`: how many days before expiry this store pulls the item. Overrides `Store.defaultLeadDays`. Used to preselect the offset on the date form (7, 14, 30/31 and 60/61 match an offset; anything else preselects nothing). Set by managers and moderators.
 - `lastScannedAt`: set on every scan that finds the product and on every product form save. Orders the manager product list.
 - `createdAt`, `updatedAt`: timestamps.
 
@@ -110,7 +110,7 @@ One exception: pull items keep their own copy (next section).
 `PullItem` points at `Product` by `gtin` (not at `StoreProduct`) and stores `productName`, the resolved name at the time it was saved. Reasons:
 
 - A pulled or skipped item keeps the name it had when it was handled, so history and the Overview's "most pulled" list don't change when someone renames the product later.
-- Pending items should show the current name, so every rename (the product form, a manager edit, an approved request) also runs `renamePendingPullItems()`, which updates `productName` on that store's `PENDING` items for that GTIN, in the same transaction.
+- Pending items should show the current name, so every rename (the product form's first name, an edit, an approved request) also runs `renamePendingPullItems()`, which updates `productName` on that store's `PENDING` items for that GTIN, in the same transaction.
 
 The pull list reads `productName` first and falls back to the shared `Product.name`. Brand, size, image and barcode come from `Product`; location, item number and category come from the store's `StoreProduct` (fetched in a second query and matched by GTIN).
 
@@ -160,22 +160,22 @@ The client sends only the barcode, its format, and the typed name, brand and siz
 
 Covered under `PullItem.productName` above: name from the snapshot, item facts from `Product`, store facts from `StoreProduct`. The image is checked against the allowed hosts again before `next/image` gets it.
 
-### 5. Manager edit (`/manage/products/[gtin]`, `updateStoreProductAction` → `updateStoreProduct`)
+### 5. Product edit (`/manage/products/[gtin]`, `updateStoreProductAction` → `updateStoreProduct`)
 
-Manager only (`requireManager()`). Edits only `StoreProduct`: name (with the same "save only if different" rule), item number, aisle, section, shelf and lead days. Brand, size and image are shown but can't be edited, because they're on the shared `Product`. Pending pull items are renamed in the same transaction. With `requestId` (opened from a request), that pending request is marked `APPROVED` too.
+Managers and moderators only (`requirePermission("products.edit")`). Edits only `StoreProduct`: name (with the same "save only if different" rule), item number, aisle, section, shelf and lead days. Brand, size and image are shown but can't be edited, because they're on the shared `Product`. Pending pull items are renamed in the same transaction. With `requestId` (opened from a request), that pending request is marked `APPROVED` too.
 
 ### 6. Edit suggestions (`ProductEditRequest`)
 
-Colleagues can't edit products. From `/products/[gtin]/suggest` they send a suggested name and/or a note (`createEditRequest`):
+Associates can't edit products. Anyone in the store can use `/products/[gtin]/suggest` to send a suggested name and/or a note (`createEditRequest`):
 
 - The store must have a `StoreProduct` for the GTIN.
 - A suggestion equal to the current name with no note is refused.
 - One pending suggestion per person and product; a new one replaces the old one (and resets its time).
 - Rate limited per user.
 
-Managers handle them at `/manage/products/requests`:
+Only managers and moderators handle them, at `/manage/products/requests`:
 
-- **Approve** (`approveEditRequest`): only for requests with a proposed name. A conditional update marks it `APPROVED`, so two managers can't both approve it. Then it sets `StoreProduct.name` (same rule) and renames pending pull items.
+- **Approve** (`approveEditRequest`): only for requests with a proposed name. A conditional update marks it `APPROVED`, so two people can't both approve it. Then it sets `StoreProduct.name` (same rule) and renames pending pull items.
 - **Edit**: opens the edit page with the suggestion prefilled; saving approves it (flow 5).
 - **Dismiss** (`dismissEditRequest`): marks it `DISMISSED`; the product doesn't change.
 
@@ -195,7 +195,7 @@ The product gaps section counts the store's `StoreProduct` rows in total, with n
 ## Who writes what
 
 - `Product`: only the server. Created once per GTIN in `saveLookedUpProduct()` (provider answer) or `saveStoreProduct()` (manual entry after a failed lookup, `upsert` with `update: {}`). Updated only by `relookUpProduct()`, only from `NOT_FOUND`/`FAILED`, only with provider data. No code deletes it.
-- `StoreProduct`: the product form (name, `lastScannedAt`), a known scan (`lastScannedAt`), a pull date save (location), the manager edit page (name, item number, location, lead days), and approving a request (name). No code deletes it.
+- `StoreProduct`: the product form (name only while the product has none, `lastScannedAt`), a known scan (`lastScannedAt`), a pull date save (location), the edit page (name, item number, location, lead days), and approving a request (name). No code deletes it.
 - `PullItem.productName`: set at creation, updated on pending items by every rename.
 
 ## Known gaps and limits

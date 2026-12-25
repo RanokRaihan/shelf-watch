@@ -18,6 +18,7 @@ model Store {
   location        String?
   timezone        String        @default("America/New_York")
   defaultLeadDays Int           @default(7)
+  pullTextMinute  Int? // daily pull text time, minutes after local midnight; null = off
   createdAt       DateTime      @default(now())
   users           User[]
   invites         StoreInvite[]
@@ -26,6 +27,8 @@ model Store {
 
   storeProducts StoreProduct[]
   editRequests  ProductEditRequest[]
+  roleChanges   RoleChange[]
+  textMessages  TextMessage[]
 }
 
 model User {
@@ -37,6 +40,7 @@ model User {
   role                   Role                 @default(ASSOCIATE)
   status                 UserStatus           @default(PENDING)
   email                  String?              @unique
+  emailVerifiedAt        DateTime?
   phone                  String               @unique
   passwordHash           String?
   pinHash                String
@@ -45,6 +49,8 @@ model User {
   failedPasswordAttempts Int                  @default(0)
   passwordLockedUntil    DateTime?
   approvedAt             DateTime?
+  verifiedPhone          String? // the number they proved with a texted code; verified only while it equals `phone`
+  pullTexts              Boolean              @default(false) // they turned their own daily pull text on
   createdAt              DateTime             @default(now())
   updatedAt              DateTime             @updatedAt
   invites                StoreInvite[]
@@ -54,6 +60,106 @@ model User {
   sessions               Session[]
   editRequests           ProductEditRequest[] @relation("EditRequestRequestedBy")
   resolvedEditRequests   ProductEditRequest[] @relation("EditRequestResolvedBy")
+  emailVerification      EmailVerification?
+  passwordResetToken     PasswordResetToken?
+  pinResetRequest        PinResetRequest?
+  roleChanges            RoleChange[]         @relation("RoleChangeUser")
+  roleChangesMade        RoleChange[]         @relation("RoleChangeChangedBy")
+  textMessages           TextMessage[]
+  phoneVerification      PhoneVerification?
+  pullTextConsents       PullTextConsent[]
+}
+
+// Every text we send: the log and the monthly cap. Daily pull texts have a day, one per person per store day.
+model TextMessage {
+  id        String            @id @default(cuid())
+  storeId   String
+  store     Store             @relation(fields: [storeId], references: [id])
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      TextMessageKind   @default(PULL_TEXT)
+  day       DateTime?         @db.Date // the store's day a pull text was for; null for a code
+  status    TextMessageStatus
+  segments  Int               @default(0)
+  twilioSid String?
+  error     String?
+  createdAt DateTime          @default(now())
+
+  @@unique([userId, day])
+  @@index([createdAt])
+  @@index([storeId, createdAt])
+}
+
+// The one active phone code of a user; a new code replaces it.
+model PhoneVerification {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone     String // the number the code was sent to
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+// Proof of consent: one row each time someone turns their daily pull text on. Never edited.
+model PullTextConsent {
+  id       String   @id @default(cuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone    String
+  wording  String // the text they agreed to
+  agreedAt DateTime @default(now())
+
+  @@index([userId, agreedAt])
+}
+
+// Who changed whose role. With both dates null it waits for the person to add an email and password.
+model RoleChange {
+  id          String    @id @default(cuid())
+  storeId     String
+  store       Store     @relation(fields: [storeId], references: [id])
+  userId      String
+  user        User      @relation("RoleChangeUser", fields: [userId], references: [id])
+  changedById String
+  changedBy   User      @relation("RoleChangeChangedBy", fields: [changedById], references: [id])
+  fromRole    Role
+  toRole      Role
+  createdAt   DateTime  @default(now())
+  appliedAt   DateTime?
+  cancelledAt DateTime?
+
+  @@index([userId, createdAt])
+}
+
+// The one active email code of a user; a new code replaces it.
+model EmailVerification {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String // the address the code was sent to
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+// The one active reset link of a user; a new link replaces it, and using it deletes the row.
+model PasswordResetToken {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique // sha256 of the token in the link
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+// The one open PIN reset request of a user; approving or rejecting it deletes the row.
+model PinResetRequest {
+  userId             String   @id
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pinHash            String // becomes User.pinHash on approval
+  code               String // 4 digits shown on the colleague's phone; the manager types it to approve
+  newDeviceTokenHash String?  @unique // null = asked from a trusted phone
+  expiresAt          DateTime
+  createdAt          DateTime @default(now())
 }
 
 model StoreInvite {
@@ -208,7 +314,21 @@ model RateLimit {
 
 enum Role {
   MANAGER
+  MODERATOR
   ASSOCIATE
+}
+
+enum TextMessageKind {
+  PULL_TEXT
+  PHONE_CODE
+}
+
+enum TextMessageStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED_LIMIT
+  OPTED_OUT
 }
 
 enum UserStatus {

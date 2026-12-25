@@ -45,6 +45,14 @@ export const phoneSchema = z
   })
   .pipe(z.string().regex(US_E164, "Enter a valid US phone number"));
 
+// Lowercased so the unique index on `User.email` is case-insensitive.
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, "Enter your email")
+  .pipe(z.email("Enter a valid email address"));
+
 // A person's display name. Shared with the join form.
 export const nameSchema = z
   .string()
@@ -56,6 +64,21 @@ export const nameSchema = z
 export const pinSchema = z
   .string()
   .regex(new RegExp(`^\\d{${PIN_LENGTH}}$`), `PIN must be ${PIN_LENGTH} digits`);
+
+// 72 is bcrypt's limit.
+export const passwordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .max(72, "Password must be 72 characters or fewer");
+
+// Shared with the join form.
+export const acceptTermsSchema = z
+  .boolean()
+  .refine((accepted) => accepted, "Agree to the Terms and Conditions to continue");
+
+export const acceptPrivacySchema = z
+  .boolean()
+  .refine((accepted) => accepted, "Acknowledge the Privacy Policy to continue");
 
 const registerFields = z.object({
   // Store
@@ -77,21 +100,14 @@ const registerFields = z.object({
   name: nameSchema,
   username: usernameSchema,
   // Optional in the schema (associates), but required for the manager.
-  // Lowercased so the unique index on `User.email` is case-insensitive.
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .min(1, "Enter your email")
-    .pipe(z.email("Enter a valid email address")),
+  email: emailSchema,
   phone: phoneSchema,
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .max(72, "Password must be 72 characters or fewer"),
+  password: passwordSchema,
   confirmPassword: z.string().min(1, "Confirm your password"),
   pin: pinSchema,
   confirmPin: z.string().min(1, "Confirm your PIN"),
+  acceptTerms: acceptTermsSchema,
+  acceptPrivacy: acceptPrivacySchema,
 });
 
 // Also checked on the server, since the action validates with this schema.

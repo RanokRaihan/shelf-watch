@@ -4,7 +4,7 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-// Managers edit the store's details; everyone else sends a suggestion to the manager.
+// Managers and moderators edit the store's details; everyone else sends a suggestion.
 export function ProductEditLink({ gtin, canEdit }: { gtin: string; canEdit: boolean }) {
   const Icon = canEdit ? Pencil : Flag;
   return (

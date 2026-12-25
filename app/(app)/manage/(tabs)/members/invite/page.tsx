@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 // Under /manage/members, so the Members tab stays active.
 export default function InvitePage() {
   return (
-    // Guarded by `requireManager()`; reads cookies, so it sits behind Suspense (cacheComponents).
+    // Guarded by `requirePermission()`; reads cookies, so it sits behind Suspense (cacheComponents).
     <Suspense fallback={<InviteSkeleton />}>
       <InviteContent />
     </Suspense>

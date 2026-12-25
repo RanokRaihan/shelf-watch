@@ -20,28 +20,28 @@ import { initials } from "@/lib/format/initials";
 type UserMenuDropdownProps = {
   name: string;
   storeName: string;
-  isManager: boolean;
+  canOpenManage: boolean;
 };
 
 type NavLink = {
   href: "/manage";
   label: string;
   icon: LucideIcon;
-  managerOnly?: boolean;
+  manageOnly?: boolean;
 };
 
-// Page links in the menu. Add an entry here for a new page; `managerOnly`
-// hides it from colleagues. Hiding is only for looks: each page checks the
-// role itself.
+// Page links in the menu. Add an entry here for a new page; `manageOnly`
+// hides it from people who can't open the manage area. Hiding is only for looks: each page checks the
+// permission itself.
 const links: NavLink[] = [
-  { href: "/manage", label: "Manage store", icon: LayoutDashboard, managerOnly: true },
+  { href: "/manage", label: "Manage store", icon: LayoutDashboard, manageOnly: true },
 ];
 
 const itemClass = "h-11 gap-3 px-3 text-base";
 
-export function UserMenuDropdown({ name, storeName, isManager }: UserMenuDropdownProps) {
+export function UserMenuDropdown({ name, storeName, canOpenManage }: UserMenuDropdownProps) {
   const [isPending, startTransition] = useTransition();
-  const visible = links.filter((link) => isManager || !link.managerOnly);
+  const visible = links.filter((link) => canOpenManage || !link.manageOnly);
 
   return (
     <DropdownMenu>

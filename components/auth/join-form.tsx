@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { joinAction } from "@/actions/join.action";
+import { TermsCheckbox } from "@/components/auth/terms-checkbox";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,6 +41,8 @@ export function JoinForm({ token }: { token: string }) {
     phone: "",
     pin: "",
     confirmPin: "",
+    acceptTerms: false,
+    acceptPrivacy: false,
   };
 
   const form = useForm({
@@ -143,6 +146,15 @@ export function JoinForm({ token }: { token: string }) {
           </FieldGroup>
         </CardContent>
       </Card>
+
+      <FieldGroup className="gap-4">
+        <form.Field name="acceptTerms">
+          {(field) => <TermsCheckbox field={field} document="terms" />}
+        </form.Field>
+        <form.Field name="acceptPrivacy">
+          {(field) => <TermsCheckbox field={field} document="privacy" />}
+        </form.Field>
+      </FieldGroup>
 
       <form.Subscribe
         selector={(state) => ({

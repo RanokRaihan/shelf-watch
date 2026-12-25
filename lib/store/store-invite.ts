@@ -12,7 +12,7 @@ import { newToken } from "@/lib/auth/tokens";
  * wall anyway, and joining still needs manager approval. Store links have no
  * expiry (`expiresAt` null); Rotate is the only way to turn one off.
  *
- * Callers pass the store and user from the session (`requireManager()`),
+ * Callers pass the store and user from the session (`requirePermission()`),
  * never from client input.
  */
 export type InviteOwner = { storeId: string; userId: string };

@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { db } from "@/lib/db";
 import { getActivity } from "@/lib/overview/overview-stats";
-import { addDays, todayIn } from "@/lib/pulls/pull-dates";
+import { addDays, dayToDbDate, todayIn } from "@/lib/pulls/pull-dates";
 import {
   createPullItem,
   deletePullItem,
@@ -47,13 +47,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("pull items (database)", () => {
     await db.store.deleteMany({ where: { id: actor.storeId } });
   }
 
-  async function add(pullDate = today) {
+  async function add(pullDate = addDays(today, 1)) {
     const input = { gtin: GTIN, expiryDate: "", pullDate, aisle: "", section: "", shelf: "" };
     await createPullItem(actor, input);
     return db.pullItem.findFirstOrThrow({
       where: { gtin: GTIN, status: "PENDING" },
       orderBy: { createdAt: "desc" },
     });
+  }
+
+  // New items can't be due today, so the date is moved after saving.
+  async function addDueToday() {
+    const { id } = await add();
+    return db.pullItem.update({ where: { id }, data: { pullDate: dayToDbDate(today) } });
   }
 
   const read = (id: string) =>
@@ -98,8 +104,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("pull items (database)", () => {
     await db.$disconnect();
   });
 
+  it("refuses a pull date of today", async () => {
+    await expect(add(today)).rejects.toMatchObject({ code: "VALIDATION" });
+    expect(await db.pullItem.count({ where: { gtin: GTIN } })).toBe(0);
+  });
+
   it("saves the quantity and clears it on undo", async () => {
-    const { id } = await add();
+    const { id } = await addDueToday();
     await markPullItem(actor, id, { status: "PULLED", quantity: 7 });
     expect(await read(id)).toMatchObject({ status: "PULLED", pulledQuantity: 7 });
     await undoPullItem(actor, id);
@@ -138,11 +149,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("pull items (database)", () => {
   });
 
   it("sums units and leaves deleted items out of the Overview", async () => {
-    const pulled = await add();
+    const pulled = await addDueToday();
     await markPullItem(actor, pulled.id, { status: "PULLED", quantity: 7 });
-    const second = await add();
+    const second = await addDueToday();
     await markPullItem(actor, second.id, { status: "PULLED", quantity: 5 });
-    const skipped = await add();
+    const skipped = await addDueToday();
     await markPullItem(actor, skipped.id, { status: "SKIPPED" });
     const deleted = await add();
     await deletePullItem(actor, deleted.id);

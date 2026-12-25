@@ -7,8 +7,8 @@ ShelfWatch helps retail teams pull products before they expire. Staff scan a bar
 - **Barcode scanning:** phone camera or typed number, with product details looked up from Open Food Facts, openFDA, USDA FoodData Central and UPCitemdb.
 - **Pull lists:** overdue, today and upcoming items. Mark items pulled (with quantity) or skipped, or delete them, all with undo.
 - **Manager overview:** team activity, on-time rate, units pulled and upcoming workload.
-- **Team access:** staff join by QR code with manager approval, then unlock their own phone with a PIN. Manager pages also require a password.
-- **Product corrections:** staff suggest fixes; managers approve or dismiss them.
+- **Team access:** staff join by QR code with approval from a manager or moderator, then unlock their own phone with a PIN. The manage pages also require a password.
+- **Product corrections:** anyone can suggest a fix; managers and moderators approve or dismiss it.
 
 ## Tech stack
 
@@ -40,7 +40,9 @@ The camera needs HTTPS or localhost. To scan from a phone on your network, run `
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
-| `APP_URL` | In production | Public address used in join links and QR codes |
+| `APP_URL` | In production | Public address used in join links, QR codes and password reset emails |
+| `RESEND_API_KEY` | In production | Sends account emails through Resend; without it, dev prints them to the console |
+| `EMAIL_FROM` | In production | Sender address, on a domain verified in Resend |
 | `OPENFDA_API_KEY` | No | Raises the openFDA daily lookup limit |
 | `USDA_FDC_API_KEY` | No | Turns on USDA FoodData Central lookups |
 | `TEST_DATABASE_URL` | No | Separate, disposable, migrated database for the database tests |

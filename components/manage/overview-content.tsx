@@ -11,7 +11,7 @@ import {
   OverviewUpcoming,
   OverviewUpcomingSkeleton,
 } from "@/components/manage/overview-upcoming";
-import { requireManager } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { formatDay } from "@/lib/format/calendar-day";
 import { greetingFor, hourIn } from "@/lib/format/greeting";
 import { todayIn } from "@/lib/pulls/pull-dates";
@@ -23,7 +23,7 @@ export async function OverviewContent({
 }: {
   searchParams: Promise<{ range?: string | string[] }>;
 }) {
-  const { user } = await requireManager();
+  const { user } = await requirePermission("manage.open");
   const range = overviewRangeSchema.parse((await searchParams).range);
   const { storeId } = user;
   const { timezone } = user.store;

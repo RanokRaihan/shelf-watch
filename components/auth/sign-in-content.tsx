@@ -18,6 +18,13 @@ export async function SignInContent() {
 
       <SignInForm />
 
+      <Link
+        href="/forgot-password"
+        className="self-center py-2 text-base font-medium underline underline-offset-4"
+      >
+        Forgot password?
+      </Link>
+
       <p className="text-base text-muted-foreground">
         No password? Scan your store&apos;s QR code to sign in on this phone.
       </p>

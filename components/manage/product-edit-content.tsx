@@ -6,7 +6,7 @@ import { ProductEditForm } from "@/components/manage/product-edit-form";
 import { ProductImagePreview } from "@/components/scan/product-image-preview";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireManager } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { isValidGtin14 } from "@/lib/barcode/gtin";
 import { getPendingEditRequest } from "@/lib/products/edit-requests";
 import { getStoreProductForEdit } from "@/lib/products/store-products";
@@ -29,7 +29,7 @@ export async function ProductEditContent({
   const fromScan = from === "scan";
   const query = requestId ? `?request=${encodeURIComponent(requestId)}` : fromScan ? "?from=scan" : "";
   const next = `/manage/products/${gtin}${query}`;
-  const { user } = await requireManager({ next });
+  const { user } = await requirePermission("products.edit", { next });
 
   if (!isValidGtin14(gtin)) notFound();
   const product = await getStoreProductForEdit(user.storeId, gtin);

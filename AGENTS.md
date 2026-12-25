@@ -35,7 +35,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - Next.js 16 (App Router, TypeScript, Tailwind) with `cacheComponents` and `partialPrefetching` on. One app, no separate backend.
 - Prisma 7.10.1 (pinned) with the `@prisma/adapter-pg` driver adapter, on Postgres. The generated client is in `app/generated/prisma/` (gitignored).
 - shadcn/ui, style `base-nova`, built on `@base-ui/react`, not Radix. Toasts with `sonner`, forms with `@tanstack/react-form` + `zod`, hashing with `bcryptjs`, QR with `qrcode`, themes with `next-themes`.
-- `.env`: `DATABASE_URL`, and optional `APP_URL` (public origin for join links; set it in production), `OPENFDA_API_KEY`, `USDA_FDC_API_KEY` (product lookups) and `TEST_DATABASE_URL`. See `.env.example`.
+- `.env`: `DATABASE_URL`, and optional `APP_URL` (public origin for join and password reset links; required in production), `OPENFDA_API_KEY`, `USDA_FDC_API_KEY` (product lookups), `RESEND_API_KEY` and `EMAIL_FROM` (account emails; required in production), the Twilio vars and `CRON_SECRET` (daily pull text, see `docs/sms.md`) and `TEST_DATABASE_URL`. See `.env.example`.
 
 ## Docs
 
@@ -43,24 +43,26 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - `docs/decisions.md`: current architecture decisions and why.
 - `docs/product-table.md`: the Product / StoreProduct split, the provider chain and caps, and who may write `Product`. Read it before touching products or lookups.
 - `docs/api-keys.md`: how to get and add the optional lookup API keys.
+- `docs/sms.md`: the daily pull text: Twilio setup, the monthly cap and the droplet cron that triggers it.
 - `node_modules/next/dist/docs/`: the Next.js guides for this version.
 
 ## Scope
 
 - Core loop (scan, set pull date, today's list) plus auth as described in `docs/auth-flow.md`.
-- No notifications until Ranok says so. Stats live only on the manager Overview (`/manage`); no tracking or third-party analytics.
-- Never create or change the Prisma schema (`prisma/schema.prisma`); Ranok owns it.
+- The daily pull text (`docs/sms.md`) is the one approved notification. No others until Ranok says so. Account emails (like the verification code) aren't notifications. Stats live only on the manager Overview (`/manage`); no tracking or third-party analytics.
+- The database is live in production with real data. Change `prisma/schema.prisma` only when Ranok asks for it in the task. Keep changes additive (nullable or defaulted columns, new tables); never drop, rename or change a type without an approved plan. Commit the migration SQL with the change, and apply it before deploying the code that needs it.
 
 ## Folder layout
 
-- `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`); `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/products/[gtin]/suggest`, `/manage/*`). The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it. The product list and requests share `(tabs)/products/(list)/layout.tsx`; the edit page `products/[gtin]` sits outside it.
+- `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`, `/forgot-password`, `/reset-password/[token]`); `(legal)/` holds `/terms` and `/privacy`; `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/products/[gtin]/suggest`, `/role-setup`, `/manage/*`). `app/api/cron/` holds route handlers called by the cron, guarded by `CRON_SECRET`. The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it. The product list and requests share `(tabs)/products/(list)/layout.tsx`; the edit page `products/[gtin]` sits outside it.
+- `content/`: the Terms and Privacy text, in Markdown. Keep it true when what we collect, store or share changes, and update its date.
 - `actions/`: server actions, one `"use server"` file per feature, named `<feature>.action.ts`. Never inside `app/`.
-- `components/<feature>/` (`auth/`, `pulls/`, `scan/`, `products/`, `manage/`): page sections, guards and skeletons. `components/layout/`: shared app chrome. `components/form/`: form fields shared across features. `components/ui/`: shadcn components.
+- `components/<feature>/` (`auth/`, `pulls/`, `scan/`, `products/`, `manage/`, `legal/`): page sections, guards and skeletons. `components/layout/`: shared app chrome. `components/form/`: form fields shared across features. `components/ui/`: shadcn components.
 - `scripts/`: one-off Node scripts, run with `tsx` under the `react-server` condition (see `package.json`). `tests/<feature>/`: Vitest tests, `*.test.ts`.
 - `lib/`: all database and business logic, as plain functions.
   - `db.ts` (the single Prisma client; don't create another) and `utils.ts` (shadcn `cn`) stay at the root.
   - `core/`: action plumbing and app-wide server helpers (`action-result`, `safe-action`, `errors`, `app-url`).
-  - `auth/`: auth, sessions, devices and secrets. `store/`: store management (members, invites, QR). `format/`: pure display and text helpers, safe on client and server. `barcode/`: GTIN parsing (pure). `products/`: products, re-lookup, and the third-party provider chain (`lookup/`, limits in `lookup-config.ts`). `pulls/`: pull items and date math (`pull-dates.ts` is pure). `overview/`: manager Overview stats. `validations/`: Zod schemas, named `<feature>.validation.ts`.
+  - `auth/`: auth, sessions, devices and secrets. `store/`: store management (members, invites, QR). `format/`: pure display and text helpers, safe on client and server. `barcode/`: GTIN parsing (pure). `products/`: products, re-lookup, and the third-party provider chain (`lookup/`, limits in `lookup-config.ts`). `pulls/`: pull items and date math (`pull-dates.ts` is pure). `overview/`: manager Overview stats. `email/`: sending email (Resend). `sms/`: the daily pull text (Twilio, the monthly cap, send times). `validations/`: Zod schemas, named `<feature>.validation.ts`.
   - A new feature gets its own folder (for example `lib/pulls/pull-items.ts`).
   - Import with the full path (`@/lib/auth/session`). No barrel `index.ts` files.
 
@@ -69,8 +71,8 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - Server actions and route handlers only call `lib/` functions. No Prisma calls in components or actions.
 - File names: kebab-case base name plus a dot role suffix (`store-invite.action.ts`). Don't use `_` (a leading `_` marks a private folder in `app/`).
 - Keep `page.tsx` and `layout.tsx` thin: metadata, the page shell, `Suspense` boundaries, and composing components. A section's skeleton is exported from the same file as the section.
-- Use shadcn components and theme tokens (`bg-background`, `bg-muted`, `bg-primary`, `text-muted-foreground`, …). No hardcoded colors, and `primary` is the only accent. Exception: the QR code, product barcodes and their printed text are fixed black on white so they stay scannable, and the camera frame, scrim and spinner over live video are fixed black/white.
-- `components/ui/` has only `button`, `input`, `label`, `card`, `separator`, `field`, `select`, `sonner`, `dropdown-menu`, `alert-dialog`, `popover`, `calendar`, `collapsible`, `toggle`, `toggle-group`. Add more only when asked.
+- Use shadcn components and theme tokens (`bg-background`, `bg-muted`, `bg-primary`, `text-muted-foreground`, …). No hardcoded colors, and `primary` is the only accent. Exception: the QR code, product barcodes and their printed text are fixed black on white so they stay scannable, and the camera frame, scrim and spinner over live video are fixed black/white. Emails (`lib/email/`) use hex copies of the light theme, since mail apps can't read tokens.
+- `components/ui/` has only `button`, `input`, `label`, `card`, `separator`, `field`, `select`, `sonner`, `dropdown-menu`, `alert-dialog`, `popover`, `calendar`, `collapsible`, `checkbox`, `toggle`, `toggle-group`, `switch`. Add more only when asked.
 - `button` and `input` keep shadcn's stock sizes (button `h-8`, `sm` `h-7`, `lg` `h-9`; input `h-8`). Set phone-first touch sizes where they're used with `className` (`h-12 text-base`).
 - Don't change theme colors or radius in `app/globals.css`; Ranok sets those.
 - Comments: only when the code isn't clear on its own, one short line. No multi-line or block comments.
@@ -83,11 +85,15 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child that wraps its content, never in a layout.
 
 - Private pages (`/pulls`, `/scan`, `/products/*`): `requireSession()`. No session goes to `/unlock`.
-- Manager pages (`/manage/*`): `requireManager()`. Colleagues go to `/pulls`; managers without recent password access go to `/manage/login`. Pass `{ next }` to come back to the page after the password.
-- `/manage/login`: `requireManagerLogin()`. A manager who already has access goes to `/manage`.
+- Who may do what is in `lib/auth/permissions.ts` (the table in `docs/auth-flow.md` 1.1). Ask for a permission with `can()` or `requirePermission()`; don't compare roles.
+- Manage pages (`/manage/*`): `requirePermission("<permission>")`. People who can't open the manage area (associates, or no password) go to `/pulls`; without this permission, to `/manage`; without recent password access, to `/manage/login`. Pass `{ next }` to come back to the page after the password.
+- `/manage/login`: `requireManagerLogin()`. Someone who already has access goes to `/manage`.
+- `/role-setup`: `requireRoleSetup()`. Only someone whose new role waits for a password; others go to `/pulls`.
 - Guest-only pages (`/register`, `/sign-in`, `/join/[token]`): `requireGuest()`. A session goes to `/pulls`, a trusted device to `/unlock`, a pending one to `/pending`.
+- Password reset pages (`/forgot-password`, `/reset-password/[token]`): `allowAnyone()`. Open to guests and signed-in people; redirects nobody.
+- Legal pages (`/terms`, `/privacy`): no guard. They're static and open to everyone.
 - Entry pages: `/` (`getEntryRoute()`), `/unlock` and `/pending`. They never send anyone to `/`, so a revoked device can't loop.
-- Mutations check too, since actions can be called without the page: guest-only ones call `assertGuest()`, private ones `getSession()` / `requireSession()`, manager ones `requireManager()`.
+- Mutations check too, since actions can be called without the page: guest-only ones call `assertGuest()`, private ones `getSession()` / `requireSession()`, manage ones `requirePermission()`. `requireManagerSession()` skips the recent password; use it only for what a PIN alone may do (sending and checking the email code).
 - Hiding a link (like "Manage store" in the user menu) is cosmetic. The page guard is what protects it.
 
 ## Gotchas
@@ -105,6 +111,7 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 
 - `lib/db.ts` caches the client on `globalThis` in dev. Restart the dev server after a schema change.
 - With the pg adapter, a P2002 reports only the index name (`meta.driverAdapterError.cause.constraint.index`, like `User_username_key`). `lib/core/errors.ts` parses it into a field. Postgres reports one violation at a time.
+- `$queryRaw` throws on a `void` result (like `pg_advisory_xact_lock`). Use `$executeRaw` for those.
 - `prisma migrate dev` refuses to run non-interactively. When a migration is approved, generate the SQL with `prisma migrate diff` and apply it with `prisma migrate deploy`.
 - The npm `latest` tag for the `prisma` CLI may point at an 8.x release candidate. Keep CLI and client both on 7.10.1.
 
@@ -117,12 +124,23 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 
 - `getClientIp()` trusts the first `x-forwarded-for` entry. Behind a proxy that appends to the header instead of overwriting it, a client can fake its IP and dodge the rate limits.
 - Only sha256 hashes of device and session tokens are stored; `Session.id` is the hash, so never send session ids to the client. Join link tokens are the exception: stored plain, since they're printed on the wall.
+- Change `User.role` only through `lib/store/roles.ts`. It keeps the last manager, logs the change and clears what no longer fits the role.
+- Links in emails use `emailLinkOrigin()`, never `appOrigin()`, which can fall back to a faked Host header.
 - Auth cookies set `secure` only in production, so phones can test over LAN http.
 - The read helpers in `lib/auth/session.ts` never set cookies, so they work in Server Components. `setAuthCookies()`, `setDeviceCookie()` and `endSession()` work only in server actions and route handlers.
 - Expired or idle sessions are deleted only on their next request. Anything that lists sessions must filter by the same rules as `getSession()`.
 - PIN lockout: `failedPinAttempts` keeps counting across locks and resets only on a correct PIN; `failedPinAttempts / 5` picks the step (1, 5, 15 min).
 - Password lockout is split: `/sign-in` counts misses per user and IP in `RateLimit` (`SIGN_IN_FAILURES`) and no longer uses the User lock fields; `/manage/login` counts on the Session, and the 5th miss ends the session. Don't touch the User lock fields from `/manage/login`. It also has a per-user rolling cap in `RateLimit` (20 misses in 24 hours) that a new session doesn't reset.
 - Auth-flow calls the session module `lib/auth.ts`; it's `lib/auth/session.ts`.
+
+### Texts
+
+- Only the person can turn on their own texts (`lib/sms/pull-text-opt-in.ts`); never set `User.pullTexts` to true anywhere else.
+- A number is verified only while `User.verifiedPhone` equals `User.phone`. Pick recipients with `gettingPullTexts()`.
+- Send texts through `reserveText()` and `sendReservedText()` (`lib/sms/text-log.ts`), so they count toward the monthly limit.
+- Keep texts to one 160-character GSM-7 segment: run text through `toGsm()` (`lib/sms/pull-text-message.ts`). One emoji or curly quote switches the whole text to UCS-2 (70 characters a segment).
+- `MONTHLY_SEGMENT_LIMIT` counts Twilio segments, not texts, across all stores. Only SENT and PENDING rows count.
+- `TextMessage` is unique per person and store day (`day` is null for codes): insert the row before sending, so two cron runs can't text twice.
 
 ### Phones and browsers
 

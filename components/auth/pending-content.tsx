@@ -24,9 +24,9 @@ export async function PendingContent() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl">Waiting for manager approval</CardTitle>
+        <CardTitle className="text-xl">Waiting for approval</CardTitle>
         <CardDescription className="text-base">
-          Thanks, {device.user.name}. A manager at {device.store.name} needs to
+          Thanks, {device.user.name}. A manager or moderator at {device.store.name} needs to
           approve you. Once they have, open the app again and enter your PIN.
         </CardDescription>
       </CardHeader>

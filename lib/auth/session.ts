@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import {
   ACTIVE_TOUCH_MS,
@@ -11,9 +12,11 @@ import {
   SESSION_COOKIE,
   SESSION_TTL_MS,
 } from "@/lib/auth/auth-config";
+import { can, type ManagePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/core/errors";
 import { hashToken } from "@/lib/auth/tokens";
+import { getOpenRoleChange, type OpenRoleChange } from "@/lib/store/roles";
 
 const baseCookie = {
   httpOnly: true,
@@ -88,6 +91,7 @@ const sessionInclude = {
       username: true,
       role: true,
       status: true,
+      passwordHash: true,
       store: { select: { id: true, name: true, timezone: true, defaultLeadDays: true } },
     },
   },
@@ -110,7 +114,7 @@ async function loadSession(id: string) {
 type LoadedSession = NonNullable<Awaited<ReturnType<typeof loadSession>>>;
 
 export type AuthContext = {
-  user: LoadedSession["user"];
+  user: Omit<LoadedSession["user"], "passwordHash"> & { hasPassword: boolean };
   device: LoadedSession["device"];
   session: Omit<LoadedSession, "user" | "device">;
 };
@@ -129,7 +133,9 @@ export async function getSession(): Promise<AuthContext | null> {
   if (!row) return null;
 
   const now = Date.now();
-  const { user, device, ...session } = row;
+  const { user: account, device, ...session } = row;
+  const { passwordHash, ...rest } = account;
+  const user = { ...rest, hasPassword: passwordHash !== null };
 
   const expired = session.expiresAt.getTime() <= now;
   const idle = now - session.lastActiveAt.getTime() > IDLE_TIMEOUT_MS;
@@ -162,23 +168,32 @@ export async function requireSession(): Promise<AuthContext> {
   return auth;
 }
 
-/** MANAGER role and a password confirmed in the last 15 minutes (4.5). */
+/** Whether this person can get into the manage area at all. Without a password they can't. */
+export function canOpenManage(auth: AuthContext): boolean {
+  return can(auth.user.role, "manage.open") && auth.user.hasPassword;
+}
+
+/** May open the manage area, and confirmed their password in the last 15 minutes (4.5). */
 export function hasManagerAccess(auth: AuthContext): boolean {
   return (
-    auth.user.role === "MANAGER" &&
+    canOpenManage(auth) &&
     !!auth.session.managerUntil &&
     auth.session.managerUntil.getTime() > Date.now()
   );
 }
 
 /**
- * Guard for manager pages (docs/auth-flow.md 3, second helper). No session
- * goes to `/unlock`, the wrong role to `/pulls`, and a manager whose access
- * ran out to the password screen at `/manage/login`, which returns to `next` afterwards.
+ * Guard for the manage area's pages and actions (docs/auth-flow.md 3, second helper). No session
+ * goes to `/unlock`, someone who can't open the manage area to `/pulls`, someone without this
+ * permission to `/manage`, and expired access to `/manage/login`, which returns to `next` afterwards.
  */
-export async function requireManager({ next }: { next?: string } = {}): Promise<AuthContext> {
+export async function requirePermission(
+  permission: ManagePermission,
+  { next }: { next?: string } = {},
+): Promise<AuthContext> {
   const auth = await requireSession();
-  if (auth.user.role !== "MANAGER") redirect("/pulls");
+  if (!canOpenManage(auth)) redirect("/pulls");
+  if (!can(auth.user.role, permission)) redirect("/manage");
   if (!hasManagerAccess(auth)) {
     redirect(next ? `/manage/login?next=${encodeURIComponent(next)}` : "/manage/login");
   }
@@ -186,18 +201,44 @@ export async function requireManager({ next }: { next?: string } = {}): Promise<
 }
 
 /**
- * Guard for `/manage/login`: only a signed-in manager without current manager
- * access sees it. A manager who already has access goes to `next` (a safe `/manage` path).
+ * Guard for `/manage/login`: only someone who can open the manage area but has no current manager
+ * access sees it. Someone who already has access goes to `next` (a safe `/manage` path).
  */
 export async function requireManagerLogin(next = "/manage"): Promise<AuthContext> {
-  const auth = await requireSession();
-  if (auth.user.role !== "MANAGER") redirect("/pulls");
+  const auth = await requireManagerSession();
   if (hasManagerAccess(auth)) redirect(next);
   return auth;
 }
 
+/** A signed-in manager or moderator, with or without a recent password. Only for what a PIN alone may do. */
+export async function requireManagerSession(): Promise<AuthContext> {
+  const auth = await requireSession();
+  if (!canOpenManage(auth)) redirect("/pulls");
+  return auth;
+}
+
+/** The role waiting for this person to add an email and password (4.11), or null. */
+export async function getRoleSetup(auth: AuthContext): Promise<OpenRoleChange | null> {
+  return auth.user.hasPassword ? null : getOpenRoleChange(auth.user.id);
+}
+
+/** Guard for `/role-setup`: only someone with a role waiting for a password. Others go to `/pulls`. */
+export async function requireRoleSetup(): Promise<OpenRoleChange> {
+  const change = await getRoleSetup(await requireSession());
+  if (!change) redirect("/pulls");
+  return change;
+}
+
 const deviceInclude = {
-  user: { select: { name: true, username: true, status: true } },
+  user: {
+    select: {
+      name: true,
+      username: true,
+      status: true,
+      role: true,
+      pinResetRequest: { select: { code: true, expiresAt: true, newDeviceTokenHash: true } },
+    },
+  },
   store: { select: { name: true } },
 } as const;
 
@@ -210,7 +251,12 @@ export type DeviceState =
   | { state: "none" }
   | { state: "revoked" }
   | ({ state: "pending" } & DeviceOwner)
-  | ({ state: "trusted" } & DeviceOwner);
+  | ({
+      state: "trusted";
+      isManager: boolean;
+      /** Code of a PIN reset this phone asked for, while it waits for a manager. */
+      pinResetCode: string | null;
+    } & DeviceOwner);
 
 /**
  * What the `sw_device` cookie says about this phone. Read only: doesn't set
@@ -239,7 +285,15 @@ export async function getDevice(): Promise<DeviceState> {
   if (!device.approvedAt || user.status === "PENDING") {
     return { state: "pending", ...owner };
   }
-  return { state: "trusted", ...owner };
+  const request = user.pinResetRequest;
+  const isWaiting =
+    !!request && !request.newDeviceTokenHash && request.expiresAt.getTime() > Date.now();
+  return {
+    state: "trusted",
+    isManager: user.role === "MANAGER",
+    pinResetCode: isWaiting ? request.code : null,
+    ...owner,
+  };
 }
 
 export type EntryRoute = "/pulls" | "/unlock" | "/pending";
@@ -267,6 +321,11 @@ export async function requireGuest(): Promise<void> {
   if (route) redirect(route);
 }
 
+/** Guard for pages open to guests and signed-in people alike (password reset). Redirects nobody. */
+export async function allowAnyone(): Promise<void> {
+  await connection();
+}
+
 /**
  * Same rule as `requireGuest`, for mutations: throws a FORBIDDEN `AppError`
  * instead of redirecting, so the form shows the message. Server actions can be
@@ -286,7 +345,7 @@ export async function assertGuest(): Promise<void> {
   if (route === "/pending") {
     throw new AppError(
       "FORBIDDEN",
-      "This phone is already waiting for manager approval.",
+      "This phone is already waiting for approval.",
     );
   }
 }

@@ -2,14 +2,15 @@ import "server-only";
 
 import type { Prisma, Role, UserStatus } from "@/app/generated/prisma/client";
 import { IDLE_TIMEOUT_MS } from "@/lib/auth/auth-config";
+import { can } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/core/errors";
 
 /**
- * Store members for the manager's Members page: approve or reject join
+ * Store members for the Members page: approve or reject join
  * requests (docs/auth-flow.md 4.3) and remove people (4.9).
  *
- * Callers pass the store and acting user from the session (`requireManager()`),
+ * Callers pass the store and acting user from the session (`requirePermission()`),
  * never from client input. Every lookup is scoped by `storeId`, so a user id
  * from another store behaves as if it doesn't exist.
  */
@@ -58,22 +59,22 @@ const memberDetailSelect = {
   ...memberSelect,
   phone: true,
   email: true,
-  devices: {
-    select: {
-      id: true,
-      label: true,
-      createdAt: true,
-      lastSeenAt: true,
-      approvedAt: true,
-      revokedAt: true,
-    },
-    orderBy: { createdAt: "desc" },
-  },
 } as const;
+
+const memberDeviceSelect = {
+  id: true,
+  label: true,
+  createdAt: true,
+  lastSeenAt: true,
+  approvedAt: true,
+  revokedAt: true,
+} as const;
+
+export type MemberPhone = Prisma.DeviceGetPayload<{ select: typeof memberDeviceSelect }>;
 
 export type MemberDetail = Prisma.UserGetPayload<{ select: typeof memberDetailSelect }>;
 
-/** One member of the store with contact details and devices, or null. */
+/** One member of the store with contact details, or null. */
 export async function getMember(
   storeId: string,
   targetId: string,
@@ -81,6 +82,15 @@ export async function getMember(
   return db.user.findFirst({
     where: { id: targetId, storeId },
     select: memberDetailSelect,
+  });
+}
+
+/** A member's phones, newest first. Only for the member or someone with `devices.manageOthers`. */
+export async function listMemberPhones(storeId: string, targetId: string): Promise<MemberPhone[]> {
+  return db.device.findMany({
+    where: { userId: targetId, user: { storeId } },
+    select: memberDeviceSelect,
+    orderBy: { createdAt: "desc" },
   });
 }
 
@@ -92,7 +102,7 @@ export type ActiveSession = {
   expiresAt: Date;
   /** Manager access is current on this session (password in the last 15 min). */
   hasManagerAccess: boolean;
-  /** The session the viewing manager is using right now. */
+  /** The session the viewer is using right now. */
   isCurrent: boolean;
 };
 
@@ -139,22 +149,39 @@ export async function listActiveSessions(
   }));
 }
 
-/** Which actions the acting manager may take on a member. */
-export function memberActionKind(
-  actorId: string,
+export type MemberActionSet = {
+  /** Approve or reject their join request. */
+  canApprove: boolean;
+  /** Roles they can be given. On yourself this is stepping down. */
+  roles: Role[];
+  canRemove: boolean;
+};
+
+const ROLES = ["MANAGER", "MODERATOR", "ASSOCIATE"] as const satisfies readonly Role[];
+
+/** Which actions the viewer may take on a member. */
+export function memberActions(
+  actor: { id: string; role: Role },
   member: { id: string; role: Role; status: UserStatus },
-): "pending" | "active" | null {
-  if (member.id === actorId) return null;
-  if (member.status === "PENDING") return "pending";
-  if (member.status === "ACTIVE" && member.role !== "MANAGER") return "active";
-  return null;
+): MemberActionSet {
+  const isYou = member.id === actor.id;
+  const isActive = member.status === "ACTIVE";
+  return {
+    canApprove: !isYou && member.status === "PENDING" && can(actor.role, "members.approve"),
+    roles:
+      isActive && can(actor.role, "members.changeRole")
+        ? ROLES.filter((role) => role !== member.role)
+        : [],
+    canRemove:
+      !isYou && isActive && member.role !== "MANAGER" && can(actor.role, "members.remove"),
+  };
 }
 
 type LockedMember = { id: string; name: string; role: Role; status: UserStatus };
 
 // Locks the target's row for the rest of the transaction, so an Approve and a
 // Reject (or two managers) on the same person can't both go through.
-async function lockMember(
+export async function lockMember(
   tx: Tx,
   storeId: string,
   targetId: string,
@@ -166,6 +193,15 @@ async function lockMember(
   const member = rows[0];
   if (!member) throw new AppError("NOT_FOUND", "We couldn't find that person.");
   return member;
+}
+
+/** Cancels the member's role change that waits for a password, if any. Lock the member first. */
+export async function cancelOpenRoleChange(tx: Tx, userId: string): Promise<number> {
+  const { count } = await tx.roleChange.updateMany({
+    where: { userId, appliedAt: null, cancelledAt: null },
+    data: { cancelledAt: new Date() },
+  });
+  return count;
 }
 
 function assertPending(member: LockedMember): void {
@@ -232,13 +268,19 @@ export async function removeMember(
   return db.$transaction(async (tx) => {
     const member = await lockMember(tx, actor.storeId, targetId);
     if (member.role === "MANAGER") {
-      throw new AppError("FORBIDDEN", "Managers can't be removed here.");
+      throw new AppError("FORBIDDEN", "Change their role first, then remove them.");
     }
     if (member.status !== "ACTIVE") {
       throw new AppError("CONFLICT", "This person isn't an active member.");
     }
     const now = new Date();
-    await tx.user.update({ where: { id: member.id }, data: { status: "DISABLED" } });
+    await tx.user.update({
+      where: { id: member.id },
+      data: { status: "DISABLED", pullTexts: false },
+    });
+    await cancelOpenRoleChange(tx, member.id);
+    await tx.phoneVerification.deleteMany({ where: { userId: member.id } });
+    await tx.pinResetRequest.deleteMany({ where: { userId: member.id } });
     await tx.session.deleteMany({ where: { userId: member.id } });
     await tx.device.updateMany({
       where: { userId: member.id, revokedAt: null },
@@ -311,6 +353,10 @@ export async function revokeMemberDevice(
     }
     await tx.device.update({ where: { id: device.id }, data: { revokedAt: new Date() } });
     await tx.session.deleteMany({ where: { deviceId: device.id } });
+    // A request from a trusted phone may have come from this one.
+    await tx.pinResetRequest.deleteMany({
+      where: { userId: member.id, newDeviceTokenHash: null },
+    });
     return { name: member.name, deviceLabel: device.label };
   });
 }

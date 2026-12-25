@@ -3,11 +3,14 @@ import Link from "next/link";
 
 import { MemberRow } from "@/components/manage/member-row";
 import { PendingMembers } from "@/components/manage/pending-members";
+import { PinResets } from "@/components/manage/pin-resets";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { listMembers, type MemberSummary } from "@/lib/store/members";
+import { listPinResets } from "@/lib/store/pin-resets";
 import { timeAgo } from "@/lib/format/relative-time";
-import { requireManager } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
+import { requirePermission } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 
 function MemberSection({
@@ -43,24 +46,29 @@ function MemberSection({
   );
 }
 
-// Everyone in the manager's store, grouped by status. Reads the session, so
+// Everyone in the store, grouped by status. Reads the session, so
 // render it inside Suspense.
 export async function MembersContent() {
-  const { user } = await requireManager();
-  const { pending, active, removed } = await listMembers(user.storeId);
+  const { user } = await requirePermission("members.view");
+  const [{ pending, active, removed }, pinResets] = await Promise.all([
+    listMembers(user.storeId),
+    listPinResets(user.storeId),
+  ]);
   const now = new Date();
 
   return (
     <>
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-3xl font-bold tracking-tight">Members</h1>
-        <Link
-          href="/manage/members/invite"
-          className={cn(buttonVariants({ size: "lg" }), "h-10 gap-1.5 px-3")}
-        >
-          <Plus aria-hidden="true" className="size-4" />
-          Invite
-        </Link>
+        {can(user.role, "joinLink.manage") ? (
+          <Link
+            href="/manage/members/invite"
+            className={cn(buttonVariants({ size: "lg" }), "h-10 gap-1.5 px-3")}
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            Invite
+          </Link>
+        ) : null}
       </div>
 
       {/* Renders nothing when no one is waiting. */}
@@ -73,7 +81,14 @@ export async function MembersContent() {
         }))}
       />
 
-      {/* Never empty: the manager is in it. */}
+      <PinResets
+        requests={pinResets.map(({ createdAt, ...request }) => ({
+          ...request,
+          requestedAgo: timeAgo(createdAt, now),
+        }))}
+      />
+
+      {/* Never empty: the viewer is in it. */}
       <MemberSection title="Team" members={active} actorId={user.id} />
 
       {removed.length > 0 ? (

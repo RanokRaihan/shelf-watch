@@ -4,11 +4,12 @@ import { usePathname } from "next/navigation";
 
 import { TabLinks, type TabLink } from "@/components/layout/tab-links";
 
-// Manager tabs, in order. Add a page here (Settings is next).
+// Manager tabs, in order.
 const tabs: TabLink[] = [
   { href: "/manage", label: "Overview", exact: true },
   { href: "/manage/members", label: "Members" },
   { href: "/manage/products", label: "Products" },
+  { href: "/manage/settings", label: "Settings" },
 ];
 
 // Count shown next to a tab label, keyed by the tab's `href`. Hidden when 0.
@@ -35,7 +36,7 @@ export function ManageTabLinks({
     const count = badges?.[tab.href] ?? 0;
     return count > 0 ? { ...tab, badge: <CountBadge count={count} /> } : tab;
   });
-  return <TabLinks tabs={withBadges} pathname={pathname} className="flex-1" />;
+  return <TabLinks tabs={withBadges} pathname={pathname} className="flex-1" compact />;
 }
 
 export function ManageTabs({ badges }: { badges?: TabBadges }) {

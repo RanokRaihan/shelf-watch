@@ -11,7 +11,7 @@ import { isValidGtin14 } from "@/lib/barcode/gtin";
 import { getStoreProductForEdit } from "@/lib/products/store-products";
 import { cn } from "@/lib/utils";
 
-// `/products/[gtin]/suggest`: anyone in the store can send a fix to the manager. Render inside Suspense.
+// `/products/[gtin]/suggest`: anyone in the store can suggest a fix. Render inside Suspense.
 export async function SuggestEditContent({ params }: { params: Promise<{ gtin: string }> }) {
   const { gtin } = await params;
   const { user } = await requireSession();
@@ -32,7 +32,7 @@ export async function SuggestEditContent({ params }: { params: Promise<{ gtin: s
         <CardHeader>
           <CardTitle className="text-xl">Suggest a fix</CardTitle>
           <CardDescription className="text-base">
-            Your manager checks it before anything changes.
+            A manager or moderator checks it before anything changes.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

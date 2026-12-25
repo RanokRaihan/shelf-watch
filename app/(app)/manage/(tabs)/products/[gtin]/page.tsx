@@ -12,7 +12,7 @@ export default function ProductEditPage({
   searchParams,
 }: PageProps<"/manage/products/[gtin]">) {
   return (
-    // Guarded by `requireManager()`; reads cookies and params, so it sits behind Suspense (cacheComponents).
+    // Guarded by `requirePermission()`; reads cookies and params, so it sits behind Suspense (cacheComponents).
     <Suspense fallback={<ProductEditSkeleton />}>
       <ProductEditContent params={params} searchParams={searchParams} />
     </Suspense>

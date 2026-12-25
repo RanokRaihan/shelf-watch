@@ -1,11 +1,11 @@
 import { EditRequestList } from "@/components/manage/edit-request-list";
-import { requireManager } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { timeAgo } from "@/lib/format/relative-time";
 import { listPendingEditRequests } from "@/lib/products/edit-requests";
 
 // `/manage/products/requests`: product fixes colleagues suggested. Reads the session, so render it inside Suspense.
 export async function RequestsContent() {
-  const { user } = await requireManager({ next: "/manage/products/requests" });
+  const { user } = await requirePermission("products.edit", { next: "/manage/products/requests" });
   const requests = await listPendingEditRequests(user.storeId);
   const now = new Date();
 

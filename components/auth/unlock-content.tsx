@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { PinForm } from "@/components/auth/pin-form";
+import { UnlockPanel } from "@/components/auth/unlock-panel";
 import {
   Card,
   CardContent,
@@ -9,7 +9,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { initials } from "@/lib/format/initials";
 import { getDevice, getSession } from "@/lib/auth/session";
 
 // PIN screen (docs/auth-flow.md 4.4), plus the unknown-device state. Pending
@@ -23,28 +22,12 @@ export async function UnlockContent() {
 
   if (device.state === "trusted") {
     return (
-      <Card className="py-8">
-        <CardHeader className="flex flex-col items-center gap-3 text-center">
-          <div
-            aria-hidden="true"
-            className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-xl font-semibold text-primary"
-          >
-            {initials(device.user.name)}
-          </div>
-          <div className="flex flex-col gap-1">
-            <CardTitle className="text-2xl">Hi, {device.user.name}</CardTitle>
-            <CardDescription className="text-base">
-              Enter your PIN to open {device.store.name}
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-6">
-          <PinForm />
-          <p className="text-center text-sm text-muted-foreground">
-            Forgot your PIN? Ask your manager to reset it.
-          </p>
-        </CardContent>
-      </Card>
+      <UnlockPanel
+        name={device.user.name}
+        storeName={device.store.name}
+        isManager={device.isManager}
+        resetCode={device.pinResetCode}
+      />
     );
   }
 

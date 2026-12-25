@@ -19,6 +19,16 @@ export const IDLE_TIMEOUT_MS = 30 * MINUTE;
 export const ACTIVE_TOUCH_MS = 1 * MINUTE;
 /** Manager access after a correct password. */
 export const MANAGER_TTL_MS = 15 * MINUTE;
+/** How long an emailed verification code works. */
+export const EMAIL_CODE_TTL_MS = 15 * MINUTE;
+/** Wait before another code goes to the same address. */
+export const EMAIL_CODE_RESEND_MS = 1 * MINUTE;
+/** Tries per emailed code, then a new one is needed. */
+export const MAX_EMAIL_CODE_ATTEMPTS = 5;
+/** How long an emailed password reset link works. */
+export const PASSWORD_RESET_TTL_MS = 30 * MINUTE;
+/** How long a PIN reset request waits for a manager. */
+export const PIN_RESET_TTL_MS = 1 * DAY;
 
 /**
  * Wrong PINs (or passwords) in a row before the user is locked

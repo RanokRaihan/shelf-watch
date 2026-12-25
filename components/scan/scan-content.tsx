@@ -1,9 +1,12 @@
 import { ScanFlow } from "@/components/scan/scan-flow";
-import { requireSession } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
+import { canOpenManage, requireSession } from "@/lib/auth/session";
 
 export async function ScanContent() {
-  const { user } = await requireSession();
-  return <ScanFlow timezone={user.store.timezone} canEdit={user.role === "MANAGER"} />;
+  const auth = await requireSession();
+  const { user } = auth;
+  const canEdit = canOpenManage(auth) && can(user.role, "products.edit");
+  return <ScanFlow timezone={user.store.timezone} canEdit={canEdit} />;
 }
 
 export function ScanSkeleton() {
