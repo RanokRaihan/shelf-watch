@@ -23,11 +23,11 @@ If they already verified that number, there's no code: the switch turns on right
 
 ### The daily text
 
-It comes at the time their manager picked, only on days with something due today or overdue. For example:
+It comes at the time their manager picked, at most once a day, and only when something is still to be pulled that day. Overdue items are added to it but never send a text on their own. For example:
 
-> ShelfWatch: 3 to pull today at Main St: Milk, Yogurt, Eggs. 1 overdue. https://YOUR_APP_URL/pulls Reply STOP to opt out.
+> ShelfWatch: Good morning, Ranok! Your store Main St has 3 items to pull today: Milk, Yogurt, Eggs. 1 overdue. https://YOUR_APP_URL/pulls
 
-"Reply STOP to opt out." is on their first daily text only.
+Their first daily text also ends with "Reply STOP to opt out."
 
 ### Stopping
 

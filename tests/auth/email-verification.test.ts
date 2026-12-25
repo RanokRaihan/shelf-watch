@@ -129,8 +129,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("email verification (database)",
     await expect(verifyEmailCode(userId, lastCode())).rejects.toMatchObject({ code: "CONFLICT" });
     expect((await user()).emailVerifiedAt).toBeNull();
 
-    // No wait, since it's a different address.
-    expect(await changeUnverifiedEmail(userId, EMAIL.toUpperCase())).toBeDefined();
+    // The first address just got a code, so going back to it waits too.
+    await expect(changeUnverifiedEmail(userId, EMAIL.toUpperCase())).rejects.toMatchObject({ code: "RATE_LIMITED" });
+    await skipWait();
+    expect(await changeUnverifiedEmail(userId, EMAIL.toUpperCase())).toEqual({ sent: true });
   });
 
   it("sends the code to the new address right after a change", async () => {

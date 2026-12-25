@@ -6,7 +6,7 @@ import {
   isValidGtin14,
   parseBarcode,
 } from "@/lib/barcode/gtin";
-import { isDay, latestAllowedDay } from "@/lib/pulls/pull-dates";
+import { earliestPullDay, isDay, latestAllowedDay } from "@/lib/pulls/pull-dates";
 
 export const PRODUCT_NAME_MAX = 100;
 export const PRODUCT_BRAND_MAX = 60;
@@ -65,6 +65,7 @@ export type CreateProductValues = z.input<typeof createProductSchema>;
 
 // "Today" is the store's today, so the client and server build the schema with it.
 export function pullItemFieldsSchema(today: string) {
+  const earliest = earliestPullDay(today);
   const latest = latestAllowedDay(today);
   const tooFar = "That's more than 5 years away. Check the year.";
 
@@ -72,14 +73,14 @@ export function pullItemFieldsSchema(today: string) {
     expiryDate: z
       .string()
       .refine((value) => value === "" || isDay(value), "Pick a valid date")
-      .refine((value) => value === "" || value >= today, "Expiry date can't be in the past")
-      .refine((value) => value === "" || value <= latest, tooFar),
+      .refine((value) => !isDay(value) || value >= earliest, "Expiry date must be tomorrow or later")
+      .refine((value) => !isDay(value) || value <= latest, tooFar),
     pullDate: z
       .string()
       .min(1, "Pick a pull date")
-      .refine(isDay, "Pick a valid date")
-      .refine((value) => value >= today, "Pull date can't be in the past")
-      .refine((value) => value <= latest, tooFar),
+      .refine((value) => value === "" || isDay(value), "Pick a valid date")
+      .refine((value) => !isDay(value) || value >= earliest, "Pull date must be tomorrow or later")
+      .refine((value) => !isDay(value) || value <= latest, tooFar),
     aisle: optionalText("Aisle", LOCATION_PART_MAX),
     section: optionalText("Section", LOCATION_PART_MAX),
     shelf: optionalText("Shelf", LOCATION_PART_MAX),

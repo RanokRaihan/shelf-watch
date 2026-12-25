@@ -30,7 +30,7 @@ We use two cookies, both needed for signing in: one remembers that your phone is
 ## Who can see it
 
 - **Your store:** teammates can see your name and your activity on the shared list. Managers and moderators can also see your contact details. Managers can also see your trusted phones, active sessions and role changes, whether you get the daily pull text, and whether your last one was sent, failed or was stopped.
-- **Service providers:** companies that host ShelfWatch and its database, Resend, which sends our account emails, and Twilio, which sends the daily pull text and phone codes. From us, Twilio gets only the phone number and the text itself.
+- **Service providers:** companies that host ShelfWatch and its database, Resend, which sends our account emails, and Twilio, which sends the daily pull text and phone codes. From us, Twilio gets only the phone number and the text itself. The daily text includes your first name, your store's name and a few item names.
 - **Product databases:** when you scan a product we don't know, we send its barcode number to outside product databases. We don't send your name or account details.
 - **Legal reasons:** we may share information if the law requires it, or to protect people or the service.
 

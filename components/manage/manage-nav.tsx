@@ -32,7 +32,7 @@ async function ManageNavContent() {
 export function ManageNav() {
   return (
     <div className="border-b print:hidden">
-      <nav aria-label="Manager" className={cn(APP_CONTAINER, "flex min-h-12 items-center gap-4")}>
+      <nav aria-label="Manager" className={cn(APP_CONTAINER, "flex min-h-12 items-center gap-2 sm:gap-4")}>
         {/* Reads cookies, and usePathname suspends under a dynamic segment (cacheComponents). */}
         <Suspense
           fallback={

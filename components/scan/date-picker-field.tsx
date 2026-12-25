@@ -84,7 +84,8 @@ export function DatePickerField({
               endMonth={last}
               disabled={[...(first ? [{ before: first }] : []), ...(last ? [{ after: last }] : [])]}
               onSelect={(date) => {
-                onChange(date ? toDay(date) : "");
+                // Undefined when the chosen day is tapped again; keep it.
+                if (date) onChange(toDay(date));
                 setOpen(false);
               }}
             />

@@ -34,7 +34,7 @@ export async function segmentsThisMonth(now: Date): Promise<number> {
 /** Holds a PENDING row if the month has room. "taken" means this person already has a text for that day. */
 export async function reserveText(text: NewText, now: Date): Promise<Reservation> {
   return db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(${CAP_LOCK_KEY})`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CAP_LOCK_KEY})`;
     const { _sum } = await tx.textMessage.aggregate({
       where: { createdAt: { gte: monthStart(now) }, status: { in: COUNTED } },
       _sum: { segments: true },

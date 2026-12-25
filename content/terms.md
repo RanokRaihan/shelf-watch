@@ -18,7 +18,7 @@ The person who creates a store is its manager. Managers can approve, reject and 
 
 ## Daily pull text
 
-Managers and moderators can choose to get a text message on days with items due or overdue, with how many there are, a few of their names, your store's name and a link to ShelfWatch. It's optional and off until you turn it on yourself in Settings and enter the code we text you. Only use a phone number that's yours. If you change it, texts stop until you turn them on again and verify the new number. Using ShelfWatch doesn't depend on it. A manager picks the time and can turn off your texts, but can't turn them on for you.
+Managers and moderators can choose to get a text message on days with items due that day. It has your first name, your store's name, how many items are due, a few of their names, how many are overdue and a link to ShelfWatch. It's optional and off until you turn it on yourself in Settings and enter the code we text you. Only use a phone number that's yours. If you change it, texts stop until you turn them on again and verify the new number. Using ShelfWatch doesn't depend on it. A manager picks the time and can turn off your texts, but can't turn them on for you.
 
 The daily text is at most one a day, about your store's work only, never marketing. Codes are separate: you get one only when you ask to verify your number. Message and data rates may apply. You can turn the daily text off in Settings at any time. Reply STOP to any text to stop all our texts, codes included, START to get them again, and HELP for help. Texts may be late, missing or paused (for example when our monthly text limit is reached), so don't rely on them alone: the pull list in ShelfWatch is always the full picture.
 

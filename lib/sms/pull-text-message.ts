@@ -1,8 +1,12 @@
 // Builds the daily pull text. Pure. Kept to one 160-character GSM-7 segment when it can be.
 
+import { firstName } from "@/lib/format/text";
+
 const SINGLE_SEGMENT = 160;
 const MULTI_SEGMENT = 153;
 const MAX_STORE_NAME = 30;
+const SHORT_STORE_NAME = 12;
+const MAX_FIRST_NAME = 15;
 const NAME_LENGTHS = [24, 18, 12];
 const STOP_LINE = " Reply STOP to opt out.";
 
@@ -35,7 +39,12 @@ function clip(text: string, max: number): string {
 }
 
 export type PullTextInput = {
+  // Like "Good morning".
+  greeting: string;
+  // Full name; the text uses the first word.
+  personName: string;
   storeName: string;
+  // At least 1: nothing goes out for overdue items alone.
   todayCount: number;
   // Today's item names in list order; only the first 3 are used.
   names: string[];
@@ -46,23 +55,23 @@ export type PullTextInput = {
 
 export type PullText = { text: string; segments: number };
 
-function build(input: PullTextInput, store: string, names: string[]): string {
-  const stop = input.firstText ? STOP_LINE : "";
-  if (input.todayCount === 0) {
-    return `ShelfWatch: nothing new today at ${store}, but ${input.overdueCount} overdue to pull. ${input.link}${stop}`;
-  }
+function build(input: PullTextInput, person: string, store: string, names: string[]): string {
+  const hello = `${input.greeting}${person ? `, ${person}` : ""}!`;
   const more = input.todayCount - names.length;
   const list =
     names.length === 0
       ? ""
       : `: ${names.join(", ")}${more > 0 ? ` +${more} more` : ""}`;
+  const items = input.todayCount === 1 ? "item" : "items";
   const overdue = input.overdueCount > 0 ? ` ${input.overdueCount} overdue.` : "";
-  return `ShelfWatch: ${input.todayCount} to pull today at ${store}${list}.${overdue} ${input.link}${stop}`;
+  const stop = input.firstText ? STOP_LINE : "";
+  return `ShelfWatch: ${hello} Your store${store ? ` ${store}` : ""} has ${input.todayCount} ${items} to pull today${list}.${overdue} ${input.link}${stop}`;
 }
 
-/** The text and its segment count. Shortens names, then drops them, then the store name, to fit. */
+/** The text and its segment count. To fit, it shortens item names, drops them, cuts the store name, then drops the person's name. */
 export function pullTextMessage(input: PullTextInput): PullText {
-  const store = clip(toGsm(input.storeName), MAX_STORE_NAME) || "your store";
+  const person = clip(toGsm(firstName(input.personName)), MAX_FIRST_NAME);
+  const store = clip(toGsm(input.storeName), MAX_STORE_NAME);
   const cleaned = input.names
     .slice(0, 3)
     .map(toGsm)
@@ -70,10 +79,14 @@ export function pullTextMessage(input: PullTextInput): PullText {
 
   for (let count = cleaned.length; count >= 0; count--) {
     for (const max of NAME_LENGTHS) {
-      const text = build(input, store, cleaned.slice(0, count).map((name) => clip(name, max)));
+      const names = cleaned.slice(0, count).map((name) => clip(name, max));
+      const text = build(input, person, store, names);
       if (text.length <= SINGLE_SEGMENT) return { text, segments: 1 };
     }
   }
-  const text = build(input, clip(store, 12), []);
+  const shortStore = clip(store, SHORT_STORE_NAME);
+  const withPerson = build(input, person, shortStore, []);
+  if (withPerson.length <= SINGLE_SEGMENT) return { text: withPerson, segments: 1 };
+  const text = build(input, "", shortStore, []);
   return { text, segments: segmentCount(text) };
 }

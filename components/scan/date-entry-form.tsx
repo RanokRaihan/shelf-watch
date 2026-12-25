@@ -16,6 +16,7 @@ import { FieldError } from "@/components/ui/field";
 import { toFormErrors } from "@/lib/core/action-result";
 import type { StoreProductDetails } from "@/lib/products/products";
 import {
+  earliestPullDay,
   latestAllowedDay,
   offsetForLeadDays,
   pullDayForOffset,
@@ -55,10 +56,11 @@ export function DateEntryForm({
   onCancel,
 }: DateEntryFormProps) {
   const today = todayIn(timezone);
+  const firstDay = earliestPullDay(today);
   const lastDay = latestAllowedDay(today);
   const schema = useMemo(() => pullItemFieldsSchema(today), [today]);
   const [offset, setOffset] = useState<PullOffset | null>(() => offsetForLeadDays(product.leadDays));
-  const [clampedToToday, setClampedToToday] = useState(false);
+  const [clampedToTomorrow, setClampedToTomorrow] = useState(false);
 
   const defaultValues: PullItemFieldsValues = {
     expiryDate: "",
@@ -84,7 +86,7 @@ export function DateEntryForm({
   const fillPullDate = (expiryDate: string, nextOffset: PullOffset | null) => {
     const filled = expiryDate && nextOffset ? pullDayForOffset(expiryDate, nextOffset, today) : null;
     if (filled) form.setFieldValue("pullDate", filled.pullDate);
-    setClampedToToday(filled?.clampedToToday ?? false);
+    setClampedToTomorrow(filled?.clampedToTomorrow ?? false);
   };
 
   return (
@@ -142,7 +144,7 @@ export function DateEntryForm({
                 fillPullDate(day, offset);
               }}
               onBlur={field.handleBlur}
-              firstDay={today}
+              firstDay={firstDay}
               lastDay={lastDay}
               invalid={isFieldInvalid(field)}
               errors={toFieldErrors(field.state.meta.errors)}
@@ -175,16 +177,16 @@ export function DateEntryForm({
               onChange={(day) => {
                 field.handleChange(day);
                 setOffset(null);
-                setClampedToToday(false);
+                setClampedToTomorrow(false);
               }}
               onBlur={field.handleBlur}
-              firstDay={today}
+              firstDay={firstDay}
               lastDay={lastDay}
               invalid={isFieldInvalid(field)}
               errors={toFieldErrors(field.state.meta.errors)}
               description={
-                clampedToToday
-                  ? "That offset lands before today, so the pull date is set to today."
+                clampedToTomorrow
+                  ? "That offset lands before tomorrow, so the pull date is set to tomorrow."
                   : undefined
               }
             />

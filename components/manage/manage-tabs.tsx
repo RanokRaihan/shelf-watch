@@ -36,7 +36,7 @@ export function ManageTabLinks({
     const count = badges?.[tab.href] ?? 0;
     return count > 0 ? { ...tab, badge: <CountBadge count={count} /> } : tab;
   });
-  return <TabLinks tabs={withBadges} pathname={pathname} className="flex-1" />;
+  return <TabLinks tabs={withBadges} pathname={pathname} className="flex-1" compact />;
 }
 
 export function ManageTabs({ badges }: { badges?: TabBadges }) {

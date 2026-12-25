@@ -119,7 +119,7 @@ export function PullTextSettings({
         </CardTitle>
         <CardDescription>
           One text a day with how many items to pull today, the first few names and any overdue
-          items. It&apos;s only sent on days with something to pull.
+          items. It&apos;s only sent on days with something due that day.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">

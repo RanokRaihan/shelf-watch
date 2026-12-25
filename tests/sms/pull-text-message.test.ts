@@ -5,6 +5,8 @@ import { pullTextMessage, toGsm } from "@/lib/sms/pull-text-message";
 import { isSendDue, localMinuteIn, monthStart } from "@/lib/sms/send-time";
 
 const base = {
+  greeting: "Good morning",
+  personName: "Ranok Raihan",
   storeName: "Main St",
   todayCount: 7,
   names: ["Milk", "Eggs", "Bread", "Butter"],
@@ -16,21 +18,26 @@ const base = {
 describe("pull text message", () => {
   it("names at most 3 and counts the rest", () => {
     expect(pullTextMessage(base)).toEqual({
-      text: "ShelfWatch: 7 to pull today at Main St: Milk, Eggs, Bread +4 more. 3 overdue. https://shelfwatch.app/pulls",
+      text: "ShelfWatch: Good morning, Ranok! Your store Main St has 7 items to pull today: Milk, Eggs, Bread +4 more. 3 overdue. https://shelfwatch.app/pulls",
       segments: 1,
     });
   });
 
   it("leaves out +more and the overdue line when there's nothing to add", () => {
     const { text } = pullTextMessage({ ...base, todayCount: 2, names: ["Milk", "Eggs"], overdueCount: 0 });
-    expect(text).toBe("ShelfWatch: 2 to pull today at Main St: Milk, Eggs. https://shelfwatch.app/pulls");
+    expect(text).toBe("ShelfWatch: Good morning, Ranok! Your store Main St has 2 items to pull today: Milk, Eggs. https://shelfwatch.app/pulls");
   });
 
-  it("says when only overdue items are left", () => {
-    const { text } = pullTextMessage({ ...base, todayCount: 0, names: [] });
-    expect(text).toBe(
-      "ShelfWatch: nothing new today at Main St, but 3 overdue to pull. https://shelfwatch.app/pulls",
-    );
+  it("says item for one", () => {
+    const { text } = pullTextMessage({ ...base, todayCount: 1, names: ["Milk"], overdueCount: 0 });
+    expect(text).toContain("has 1 item to pull today: Milk.");
+  });
+
+  it("greets by first name, or without one when no letters can be sent", () => {
+    const greet = (personName: string) => pullTextMessage({ ...base, personName }).text;
+    expect(greet("  Zoë  Smith ")).toContain("Good morning, Zoe! Your");
+    expect(greet("Cher")).toContain("Good morning, Cher! Your");
+    expect(greet("李 Wei")).toContain("Good morning! Your");
   });
 
   it("adds the STOP line to the first text", () => {
@@ -41,6 +48,8 @@ describe("pull text message", () => {
     const long = "Organic Extra Virgin Cold Pressed Olive Oil Family Size";
     const result = pullTextMessage({
       ...base,
+      greeting: "Good afternoon",
+      personName: "Christopheralexander Montgomery",
       storeName: "The Very Long Neighborhood Market Downtown Location",
       names: [long, long, long],
       todayCount: 120,
@@ -49,7 +58,7 @@ describe("pull text message", () => {
     });
     expect(result.segments).toBe(1);
     expect(result.text.length).toBeLessThanOrEqual(160);
-    expect(result.text).toContain("120 to pull today");
+    expect(result.text).toContain("120 items to pull today");
     expect(result.text).toContain("45 overdue");
   });
 

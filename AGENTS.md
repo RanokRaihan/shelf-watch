@@ -111,6 +111,7 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 
 - `lib/db.ts` caches the client on `globalThis` in dev. Restart the dev server after a schema change.
 - With the pg adapter, a P2002 reports only the index name (`meta.driverAdapterError.cause.constraint.index`, like `User_username_key`). `lib/core/errors.ts` parses it into a field. Postgres reports one violation at a time.
+- `$queryRaw` throws on a `void` result (like `pg_advisory_xact_lock`). Use `$executeRaw` for those.
 - `prisma migrate dev` refuses to run non-interactively. When a migration is approved, generate the SQL with `prisma migrate diff` and apply it with `prisma migrate deploy`.
 - The npm `latest` tag for the `prisma` CLI may point at an 8.x release candidate. Keep CLI and client both on 7.10.1.
 

@@ -61,7 +61,10 @@ export function PinInput({
     if (!chars) return;
     const next = (value.slice(0, index) + chars + value.slice(index + chars.length)).slice(0, length);
     update(next);
-    focusBox(index + chars.length);
+    const filled = index + chars.length;
+    focusBox(filled);
+    // No next box: leave the caret after the last digit instead of highlighting it.
+    if (filled >= length) refs.current[length - 1]?.setSelectionRange(1, 1);
   };
 
   return (

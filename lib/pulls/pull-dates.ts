@@ -44,14 +44,19 @@ export function addDays(day: string, amount: number): string {
   return date ? toDay(addDateDays(date, amount)) : day;
 }
 
+/** Tomorrow: today's text may already be out, so nothing new can be due today. */
+export function earliestPullDay(today: string): string {
+  return addDays(today, 1);
+}
+
 export function latestAllowedDay(today: string): string {
   const date = parseDay(today);
   return date ? toDay(addYears(date, MAX_YEARS_AHEAD)) : today;
 }
 
-export type OffsetPullDay = { pullDate: string; clampedToToday: boolean };
+export type OffsetPullDay = { pullDate: string; clampedToTomorrow: boolean };
 
-/** Expiry minus the offset, but never before today. */
+/** Expiry minus the offset, but never before tomorrow. */
 export function pullDayForOffset(
   expiryDay: string,
   offset: PullOffset,
@@ -61,9 +66,10 @@ export function pullDayForOffset(
   const option = PULL_OFFSETS.find((candidate) => candidate.value === offset);
   if (!expiry || !option) return null;
   const pullDate = toDay(option.subtract(expiry));
-  return pullDate < today
-    ? { pullDate: today, clampedToToday: true }
-    : { pullDate, clampedToToday: false };
+  const earliest = earliestPullDay(today);
+  return pullDate < earliest
+    ? { pullDate: earliest, clampedToTomorrow: true }
+    : { pullDate, clampedToTomorrow: false };
 }
 
 export function offsetForLeadDays(leadDays: number): PullOffset | null {

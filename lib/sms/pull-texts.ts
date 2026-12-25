@@ -4,6 +4,7 @@ import type { Role, TextMessageStatus } from "@/app/generated/prisma/client";
 import { emailLinkOrigin } from "@/lib/core/app-url";
 import { AppError } from "@/lib/core/errors";
 import { db } from "@/lib/db";
+import { greetingFor, hourIn } from "@/lib/format/greeting";
 import { countPullBuckets, listTodayPullNames } from "@/lib/pulls/pull-items";
 import { dayToDbDate, todayIn } from "@/lib/pulls/pull-dates";
 import { pullTextMessage } from "@/lib/sms/pull-text-message";
@@ -40,6 +41,7 @@ export async function sendDuePullTexts(now: Date = new Date()): Promise<PullText
       },
       select: {
         id: true,
+        name: true,
         phone: true,
         textMessages: { where: { kind: "PULL_TEXT", status: "SENT" }, select: { id: true }, take: 1 },
       },
@@ -48,13 +50,16 @@ export async function sendDuePullTexts(now: Date = new Date()): Promise<PullText
     if (recipients.length === 0) continue;
 
     const counts = await countPullBuckets(store.id, today);
-    // Nothing recorded, so a later run today still texts if items are added.
-    if (counts.today === 0 && counts.previous === 0) continue;
-    const names = counts.today > 0 ? await listTodayPullNames(store.id, today, 3) : [];
+    // Overdue items alone don't send a text. Nothing recorded, so a later run today still can.
+    if (counts.today === 0) continue;
+    const names = await listTodayPullNames(store.id, today, 3);
+    const greeting = greetingFor(hourIn(store.timezone, now));
     run.stores += 1;
 
     for (const person of recipients) {
       const { text, segments } = pullTextMessage({
+        greeting,
+        personName: person.name,
         storeName: store.name,
         todayCount: counts.today,
         names,

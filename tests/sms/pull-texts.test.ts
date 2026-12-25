@@ -98,9 +98,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("daily pull texts (database)", (
     const phones = vi.mocked(sendSms).mock.calls.map(([to]) => to).sort();
     expect(phones).toEqual([manager.phone, moderator.phone].sort());
     const [, text] = vi.mocked(sendSms).mock.calls[0];
-    expect(text).toBe(
-      "ShelfWatch: 1 to pull today at Pull texts test store: Milk. 1 overdue. https://shelfwatch.test/pulls Reply STOP to opt out.",
-    );
+    expect(text).toMatch(/^ShelfWatch: Good (morning|afternoon|evening), Texter! Your store Pull texts test store has 1 item to pull today/);
+    expect(text).toMatch(/ 1 overdue\. https:\/\/shelfwatch\.test\/pulls Reply STOP to opt out\.$/);
 
     expect(await sendDuePullTexts()).toMatchObject({ sent: 0 });
     expect(sendSms).toHaveBeenCalledTimes(2);
@@ -111,6 +110,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("daily pull texts (database)", (
     await pull(manager.id, addDays(today(), 1), "Tomorrow");
     await setSendTime();
     expect(await sendDuePullTexts()).toMatchObject({ stores: 0, sent: 0 });
+    expect(await db.textMessage.count({ where: { storeId } })).toBe(0);
+  });
+
+  it("sends nothing and records nothing when only overdue items are left", async () => {
+    const manager = await person("MANAGER");
+    await pull(manager.id, addDays(today(), -1), "Old bread");
+    await setSendTime();
+    expect(await sendDuePullTexts()).toMatchObject({ stores: 0, sent: 0 });
+    expect(sendSms).not.toHaveBeenCalled();
     expect(await db.textMessage.count({ where: { storeId } })).toBe(0);
   });
 
