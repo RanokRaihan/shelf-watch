@@ -10,7 +10,7 @@ import { ScanningScreen } from "@/components/scan/scanning-screen";
 import { useBarcodeLookup } from "@/components/scan/use-barcode-lookup";
 import { useIdleTimer } from "@/components/scan/use-idle-timer";
 import { useScanHistory } from "@/components/scan/use-scan-history";
-import { parseBarcode, type BarcodeFormat } from "@/lib/barcode/gtin";
+import { parseScannedBarcode, type BarcodeFormat } from "@/lib/barcode/gtin";
 import { formatDay } from "@/lib/format/calendar-day";
 
 const CAMERA_IDLE_MS = 60_000;
@@ -27,7 +27,7 @@ export function ScanFlow({ timezone, canEdit }: { timezone: string; canEdit: boo
 
   const handleDetected = useCallback(
     (code: string, format: BarcodeFormat | undefined) => {
-      const parsed = parseBarcode(code, format);
+      const parsed = parseScannedBarcode(code, format);
       if (parsed.ok) void lookUp(parsed.barcode);
       else dispatch({ type: "BARCODE_INVALID" });
     },

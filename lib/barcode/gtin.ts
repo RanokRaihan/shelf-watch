@@ -55,6 +55,20 @@ function expandUpcE(upcE: string): string {
   return `${numberSystem}${body}${check}`;
 }
 
+// Undoes expandUpcE, trying the zero patterns in GS1 order. Null when the UPC-A has no short form.
+function compressUpcE(upcA: string): string | null {
+  const numberSystem = upcA[0];
+  const body = upcA.slice(1, 11);
+  const check = upcA[11];
+  const candidates = [
+    `${body.slice(0, 2)}${body.slice(7)}${body[2]}`,
+    `${body.slice(0, 3)}${body.slice(8)}3`,
+    `${body.slice(0, 4)}${body[9]}4`,
+    `${body.slice(0, 5)}${body[9]}`,
+  ].map((digits) => `${numberSystem}${digits}${check}`);
+  return candidates.find((candidate) => expandUpcE(candidate) === upcA) ?? null;
+}
+
 function toGtin14(digits: string, format: BarcodeFormat): string {
   const full = format === "UPC_E" ? expandUpcE(digits) : digits;
   return full.padStart(14, "0");
@@ -92,6 +106,15 @@ export function parseBarcode(raw: string, format?: BarcodeFormat): BarcodeParseR
     ok: true,
     barcode: { gtin: toGtin14(digits, barcodeFormat), barcodeFormat, barcodeValue: digits },
   };
+}
+
+// ZXing reports UPC-E expanded to 13 digits and UPC-A as EAN-13; this restores the printed number.
+export function parseScannedBarcode(raw: string, format?: BarcodeFormat): BarcodeParseResult {
+  const digits = raw.trim();
+  const upcA = /^0?(\d{12})$/.exec(digits)?.[1];
+  if (upcA && format === "UPC_E") return parseBarcode(compressUpcE(upcA) ?? digits, format);
+  if (upcA && format === "EAN_13" && digits.length === 13) return parseBarcode(upcA, "UPC_A");
+  return parseBarcode(digits, format);
 }
 
 export function isValidGtin14(value: string): boolean {
