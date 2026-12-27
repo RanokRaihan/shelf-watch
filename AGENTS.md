@@ -79,6 +79,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - Every server action is built with `createAction` (`lib/core/safe-action.ts`) and returns an `ActionResult`. `lib/` functions throw `AppError` for expected errors.
 - Usernames and emails are stored lowercase. Reuse `usernameSchema` and `phoneSchema` (US only, normalized to E.164) wherever a username or phone is entered, and lowercase emails before lookup.
 - Every auth form has `method="post"`, so a submit before hydration never puts a PIN or password in the URL.
+- Commits and pull requests are Ranok's only. Never add Claude or any AI tool as author or co-author: no `Co-Authored-By`, session links or "Generated with" lines.
 
 ## Page protection
 
