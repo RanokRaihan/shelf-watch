@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldContent, FieldError, FieldLabel } from "@/components/ui/field";
 
 const DOCUMENTS = {
-  terms: { text: "I agree to the", href: "/terms", title: "Terms and Conditions" },
+  terms: { text: "I agree to the", href: "/terms", title: "Terms & Conditions" },
   privacy: { text: "I acknowledge the", href: "/privacy", title: "Privacy Policy" },
 };
 

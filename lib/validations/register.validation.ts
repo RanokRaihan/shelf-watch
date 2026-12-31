@@ -74,7 +74,7 @@ export const passwordSchema = z
 // Shared with the join form.
 export const acceptTermsSchema = z
   .boolean()
-  .refine((accepted) => accepted, "Agree to the Terms and Conditions to continue");
+  .refine((accepted) => accepted, "Agree to the Terms & Conditions to continue");
 
 export const acceptPrivacySchema = z
   .boolean()
