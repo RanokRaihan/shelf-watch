@@ -15,7 +15,7 @@ Only managers and moderators can get the text. The switch is on Manage > Setting
 
 3. They turn on the switch and get this text:
 
-   > ShelfWatch: your code is 123456. It expires in 10 minutes.
+   > ShelfWatch: your code is 123456. It expires in 10 minutes. Do not share it with anyone.
 
 4. They enter the code and tap "Verify and turn on". Texts are now on. Until then the switch stays off.
 

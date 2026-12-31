@@ -152,7 +152,7 @@ async function sendCode(storeId: string, userId: string, phone: string): Promise
   });
 
   const minutes = PHONE_CODE_TTL_MS / 60_000;
-  const body = `ShelfWatch: your code is ${code}. It expires in ${minutes} minutes.`;
+  const body = `ShelfWatch: your code is ${code}. It expires in ${minutes} minutes. Do not share it with anyone.`;
   const status = await sendReservedText(reservation.id, phone, body);
   if (status === "SENT") return;
 

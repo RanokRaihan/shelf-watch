@@ -89,7 +89,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("pull text opt-in (database)", (
     expect(await turnOnOwnPullTexts(userId)).toEqual({ status: "code-sent" });
     expect(sendSmsMock).toHaveBeenCalledExactlyOnceWith(
       PHONE,
-      `ShelfWatch: your code is ${lastCode()}. It expires in 10 minutes.`,
+      `ShelfWatch: your code is ${lastCode()}. It expires in 10 minutes. Do not share it with anyone.`,
     );
     expect((await user()).pullTexts).toBe(false);
     expect(await getOwnPullTexts(userId)).toMatchObject({ on: false, hasActiveCode: true });
