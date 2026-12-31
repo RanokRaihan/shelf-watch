@@ -3,7 +3,9 @@ import { Bricolage_Grotesque } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { EntryRedirect } from "@/components/auth/entry-redirect";
+import { EntryGate } from "@/components/auth/entry-gate";
+import { EntrySplash } from "@/components/auth/entry-splash";
+import { BarcodeBars } from "@/components/layout/barcode-bars";
 import { ModeToggle } from "@/components/mode-toggle";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -37,45 +39,6 @@ const SAMPLE_LIST = [
   { name: "Sliced bread", done: false },
   { name: "Hummus", done: false },
 ];
-
-// Alternating bar and gap widths for the decorative hero barcode.
-const BARCODE_WIDTHS = [
-  3, 2, 1, 1, 2, 1, 4, 1, 1, 3, 2, 2, 1, 1, 3, 1, 2, 4, 1, 1, 2, 3, 1, 2, 1, 1,
-  4, 2, 1, 3, 1, 1, 2, 2, 3, 1, 1, 2, 1, 4, 2, 1, 1, 3, 1, 2, 2, 1, 3, 1, 1, 4,
-  1, 2, 2, 1, 1, 3, 2, 1, 1, 2, 4, 1, 1, 3, 2, 1, 3, 1, 2, 1, 1, 4, 2, 2, 1, 1,
-];
-
-function buildBars() {
-  const bars: { x: number; width: number }[] = [];
-  let x = 0;
-  BARCODE_WIDTHS.forEach((width, index) => {
-    if (index % 2 === 0) bars.push({ x, width });
-    x += width;
-  });
-  return { bars, total: x };
-}
-
-const barcode = buildBars();
-
-function BarcodeBars() {
-  return (
-    <svg
-      className="size-full"
-      viewBox={`0 0 ${barcode.total} 10`}
-      preserveAspectRatio="none"
-    >
-      {barcode.bars.map((bar) => (
-        <rect
-          key={bar.x}
-          x={bar.x}
-          width={bar.width}
-          height="10"
-          fill="currentColor"
-        />
-      ))}
-    </svg>
-  );
-}
 
 function Barcode() {
   return (
@@ -241,18 +204,15 @@ const TILES = [
   },
 ];
 
-export default function Home() {
+function Landing() {
   return (
     <div
+      data-landing
       className={cn(
         display.variable,
         "flex flex-1 flex-col overflow-x-clip bg-background text-foreground",
       )}
     >
-      {/* Reads cookies, so it sits behind Suspense; the landing stays static. */}
-      <Suspense fallback={null}>
-        <EntryRedirect />
-      </Suspense>
       <div>
         <header
           className={cn(CONTAINER, "flex items-center justify-between py-4")}
@@ -418,6 +378,20 @@ export default function Home() {
       </section>
 
       <SiteFooter />
+    </div>
+  );
+}
+
+export default function Home() {
+  return (
+    <div className="group/entry flex flex-1 flex-col">
+      {/* Outside Suspense, so it's in the static HTML and its animation never restarts. */}
+      <EntrySplash className="group-has-data-landing/entry:hidden" />
+      <Suspense fallback={null}>
+        <EntryGate>
+          <Landing />
+        </EntryGate>
+      </Suspense>
     </div>
   );
 }

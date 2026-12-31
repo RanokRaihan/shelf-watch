@@ -1,12 +1,31 @@
-import { redirect } from "next/navigation";
+"use client";
 
-import { getEntryRoute } from "@/lib/auth/session";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
-// Sends signed-in or trusted phones from `/` into the app; everyone else stays
-// on the landing page. Renders nothing. Reads cookies, so put it inside
-// Suspense (cacheComponents) and keep the landing markup outside it.
-export async function EntryRedirect() {
-  const route = await getEntryRoute();
-  if (route) redirect(route);
+import type { EntryRoute } from "@/lib/auth/session";
+
+// Not `redirect()`: that blanks the page while the next one loads, and the splash should stay.
+export function EntryRedirect({
+  to,
+  ready,
+}: {
+  to: EntryRoute;
+  ready: Promise<void>;
+}) {
+  const router = useRouter();
+
+  useEffect(() => {
+    let cancelled = false;
+    router.prefetch(to);
+    const go = () => {
+      if (!cancelled) router.replace(to);
+    };
+    ready.then(go, go);
+    return () => {
+      cancelled = true;
+    };
+  }, [router, to, ready]);
+
   return null;
 }

@@ -102,7 +102,7 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 ### Next.js
 
 - With `cacheComponents`, anything that reads cookies, the time, or `usePathname` must sit inside `Suspense`. A function that reads the time without cookies may need `await connection()` first (see `getJoinStore()`), or a cookie-less prerender runs it at build time.
-- A `redirect()` inside a streamed `Suspense` boundary arrives as a client-side meta refresh.
+- A `redirect()` inside a streamed `Suspense` boundary arrives as a client-side redirect, and the page goes blank until the next one loads. To keep something on screen, use `router.replace()` in a client component (like `EntryRedirect`).
 - A `redirect()` in a server action drops the action's result. When the client should toast on success, return the result and navigate on the client with `router.replace()`.
 - `createAction` calls `unstable_rethrow` first so `redirect()` and `notFound()` still work inside actions. Keep it that way.
 - Route params are passed down unawaited and awaited inside the `Suspense` boundary.
