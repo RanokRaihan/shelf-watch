@@ -107,7 +107,7 @@ function Wordmark() {
 const FOOTER_LINKS = [
   { href: "/register", label: "Create your store" },
   { href: "/sign-in", label: "Sign in" },
-  { href: "/terms", label: "Terms and Conditions" },
+  { href: "/terms", label: "Terms & Conditions" },
   { href: "/privacy", label: "Privacy Policy" },
 ];
 

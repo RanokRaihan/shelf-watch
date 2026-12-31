@@ -1,8 +1,8 @@
 # Privacy Policy
 
-Last updated: December 24, 2026
+Last updated: December 30, 2026
 
-This policy explains what information ShelfWatch collects, why, and what choices you have. ShelfWatch is run by Ranok Raihan (ranokLab), referred to below as "we" or "us".
+This policy explains what information ShelfWatch collects, why, and what choices you have. ShelfWatch is run by Md Ranok Raihan (ranokLab), referred to below as "we" or "us".
 
 ## What we collect
 
@@ -38,7 +38,7 @@ We use two cookies, both needed for signing in: one remembers that your phone is
 
 The daily pull text is for managers and moderators. It's optional and off until you turn it on yourself. Before the first one, we text you a code to check that the number is yours. If you change your number, texts stop until you turn them on again and verify the new one.
 
-We don't sell your phone number or your consent to get texts, and we don't share them for anyone's marketing. Outside your store, only the service providers listed above handle them for us: the companies that host ShelfWatch store them, and Twilio gets your phone number to deliver our texts.
+We do not sell or share your SMS opt-in data or personal information with third parties for marketing purposes. Outside your store, only the service providers listed above handle them for us: the companies that host ShelfWatch store them, and Twilio gets your phone number to deliver our texts.
 
 ## How long we keep it
 
@@ -64,4 +64,4 @@ We may update this policy. The date at the top shows the latest version.
 
 ## Contact
 
-Questions or requests? Reach us through [ranokraihan.com](https://ranokraihan.com). Our [Terms and Conditions](/terms) cover the use of ShelfWatch.
+Questions or requests? Reach us through [ranokraihan.com](https://ranokraihan.com). Our [Terms & Conditions](/terms) cover the use of ShelfWatch.

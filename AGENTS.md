@@ -145,7 +145,7 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 
 ### Phones and browsers
 
-- iOS ignores `inputMode` on password fields, so `PinInput` uses `type="text"` with `-webkit-text-security`.
+- iOS ignores `inputMode` on password fields, so `PinInput` uses `type="text"` with `-webkit-text-security`. The browser's reveal of the last digit can't be timed, so `PinInput` hides the native text and draws its own digit and dots.
 - iOS Safari doesn't open the keyboard on a programmatic focus without a tap.
 - To keep focus during a pending submit, make the input `readOnly`, not `disabled`.
 - The Clipboard API isn't available on LAN http; fall back to `execCommand("copy")`.

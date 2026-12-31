@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "cn";
 
 import { Input } from "@/components/ui/input";
+
+const REVEAL_MS = 300;
 
 type PinInputProps = {
   length: number;
@@ -37,6 +39,10 @@ export function PinInput({
   useLayoutEffect(() => {
     latest.current = value;
   }, [value]);
+  // Box showing its digit; only one at a time, so typing on hides the last one.
+  const [revealed, setRevealed] = useState<number | null>(null);
+  const revealTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(revealTimer.current), []);
   const digits = Array.from({ length }, (_, i) => value[i] ?? "");
 
   const focusBox = (index: number) => {
@@ -51,6 +57,17 @@ export function PinInput({
     if (autoFocus && value === "" && !disabled) focusBox(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoFocus, value, disabled]);
+
+  const hide = () => {
+    clearTimeout(revealTimer.current);
+    setRevealed(null);
+  };
+
+  const reveal = (index: number) => {
+    clearTimeout(revealTimer.current);
+    setRevealed(index);
+    revealTimer.current = setTimeout(() => setRevealed(null), REVEAL_MS);
+  };
 
   const update = (next: string) => {
     latest.current = next;
@@ -70,64 +87,86 @@ export function PinInput({
   return (
     <div role="group" className="flex justify-center gap-3" {...aria}>
       {digits.map((digit, i) => (
-        <Input
-          key={i}
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
-          // Text with masking, not type="password": iOS ignores inputMode on
-          // password fields, and this keeps password managers out of it.
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          aria-label={`PIN digit ${i + 1} of ${length}`}
-          aria-invalid={invalid || undefined}
-          disabled={disabled}
-          value={digit}
-          onFocus={(event) => {
-            if (i > latest.current.length) focusBox(latest.current.length);
-            else event.currentTarget.select();
-          }}
-          onChange={(event) => {
-            let raw = event.currentTarget.value.replace(/\D/g, "");
-            // Cleared natively (some Android keyboards skip the keydown).
-            if (!event.currentTarget.value) {
-              update(value.slice(0, i) + value.slice(i + 1));
-              return;
-            }
-            // If the box already held a digit and the caret wasn't on it, the
-            // browser gives both; keep only the new one.
-            if (digit && raw.length === 2) raw = raw.replace(digit, "");
-            fill(i, raw);
-          }}
-          onPaste={(event) => {
-            event.preventDefault();
-            fill(i, event.clipboardData.getData("text").replace(/\D/g, ""));
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Backspace") {
-              event.preventDefault();
-              if (digit) {
+        <div key={i} className="relative size-14">
+          <Input
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            // Text with masking, not type="password": iOS ignores inputMode on
+            // password fields, and this keeps password managers out of it.
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            aria-label={`PIN digit ${i + 1} of ${length}`}
+            aria-invalid={invalid || undefined}
+            disabled={disabled}
+            value={digit}
+            onFocus={(event) => {
+              if (i > latest.current.length) focusBox(latest.current.length);
+              else event.currentTarget.select();
+            }}
+            onChange={(event) => {
+              let raw = event.currentTarget.value.replace(/\D/g, "");
+              // Cleared natively (some Android keyboards skip the keydown).
+              if (!event.currentTarget.value) {
+                hide();
                 update(value.slice(0, i) + value.slice(i + 1));
-                focusBox(i);
-              } else if (i > 0) {
-                update(value.slice(0, i - 1));
-                focusBox(i - 1);
+                return;
               }
-            } else if (event.key === "ArrowLeft") {
+              // If the box already held a digit and the caret wasn't on it, the
+              // browser gives both; keep only the new one.
+              if (digit && raw.length === 2) raw = raw.replace(digit, "");
+              if (raw.length === 1) reveal(i);
+              else hide();
+              fill(i, raw);
+            }}
+            onPaste={(event) => {
               event.preventDefault();
-              focusBox(i - 1);
-            } else if (event.key === "ArrowRight") {
-              event.preventDefault();
-              focusBox(Math.min(i + 1, value.length));
-            }
-          }}
-          className={cn(
-            "size-14 p-0 text-center text-2xl font-semibold md:text-2xl",
-            "[-webkit-text-security:disc]",
-            digit && "border-foreground/40",
+              hide();
+              fill(i, event.clipboardData.getData("text").replace(/\D/g, ""));
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Backspace") {
+                event.preventDefault();
+                hide();
+                if (digit) {
+                  update(value.slice(0, i) + value.slice(i + 1));
+                  focusBox(i);
+                } else if (i > 0) {
+                  update(value.slice(0, i - 1));
+                  focusBox(i - 1);
+                }
+              } else if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                focusBox(i - 1);
+              } else if (event.key === "ArrowRight") {
+                event.preventDefault();
+                focusBox(Math.min(i + 1, value.length));
+              }
+            }}
+            className={cn(
+              "size-full p-0 text-center text-2xl font-semibold md:text-2xl",
+              // The browser's own reveal can't be timed, so its text stays invisible.
+              "[-webkit-text-security:disc] [-webkit-text-fill-color:transparent] selection:[-webkit-text-fill-color:transparent]",
+              digit && "border-foreground/40",
+            )}
+          />
+          {digit && (
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute inset-0 flex items-center justify-center text-2xl font-semibold",
+                disabled && "opacity-50",
+              )}
+            >
+              {revealed === i && !disabled ? (
+                digit
+              ) : (
+                <span className="size-2.5 rounded-full bg-foreground" />
+              )}
+            </span>
           )}
-        />
+        </div>
       ))}
     </div>
   );

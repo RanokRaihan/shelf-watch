@@ -1,8 +1,8 @@
-# Terms and Conditions
+# Terms & Conditions
 
-Last updated: December 24, 2026
+Last updated: December 30, 2026
 
-These terms cover your use of ShelfWatch, a tool that helps store teams track when products need to come off the shelf. ShelfWatch is run by Ranok Raihan (ranokLab), referred to below as "we" or "us".
+These terms cover your use of ShelfWatch, a tool that helps store teams track when products need to come off the shelf. ShelfWatch is run by Md Ranok Raihan (ranokLab), referred to below as "we" or "us".
 
 By creating a store, asking to join one, or using ShelfWatch, you agree to these terms. If you don't agree, please don't use it. If you create a store for a business, you confirm that you're allowed to do so.
 
@@ -16,7 +16,9 @@ By creating a store, asking to join one, or using ShelfWatch, you agree to these
 
 The person who creates a store is its manager. Managers can approve, reject and remove members, change anyone's role, including another manager's, see members' contact details and activity, and sign members' phones out. Moderators can approve or reject new members, approve PIN resets, and see members' contact details and activity. Managers are responsible for who is let into their store.
 
-## Daily pull text
+## SMS Terms
+
+ShelfWatch sends two kinds of texts: a one-time verification code when you ask to verify your number, and a daily pull text if you turn it on.
 
 Managers and moderators can choose to get a text message on days with items due that day. It has your first name, your store's name, how many items are due, a few of their names, how many are overdue and a link to ShelfWatch. It's optional and off until you turn it on yourself in Settings and enter the code we text you. Only use a phone number that's yours. If you change it, texts stop until you turn them on again and verify the new number. Using ShelfWatch doesn't depend on it. A manager picks the time and can turn off your texts, but can't turn them on for you.
 
