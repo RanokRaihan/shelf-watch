@@ -1,9 +1,9 @@
 "use client";
 
 import { Check, ChevronDown, Package, SkipForward, Trash2 } from "lucide-react";
-import Image from "next/image";
 import { useState } from "react";
 
+import { ProductPhoto } from "@/components/pulls/product-photo";
 import { PullQuantityForm } from "@/components/pulls/pull-quantity-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -37,15 +37,7 @@ function ProductImage({ src, name }: { src: string | null; name: string }) {
       </div>
     );
   }
-  return (
-    <Image
-      src={src}
-      alt={name}
-      width={80}
-      height={80}
-      className="size-20 shrink-0 rounded-lg border bg-muted object-contain"
-    />
-  );
+  return <ProductPhoto src={src} name={name} />;
 }
 
 function Detail({ label, value }: { label: string; value: string | null }) {
