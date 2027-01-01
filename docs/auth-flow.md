@@ -45,7 +45,7 @@ This table is the source of truth. The code for it is `lib/auth/permissions.ts`;
 - Everyone can act only on their own store's data.
 - New members always join as associates.
 - A moderator with no password can't open the manage area, and doesn't see links to it. People get a password before their role starts (4.11), so this shouldn't happen.
-- Not built yet: store settings other than the daily pull text, and a page where associates see or revoke their own phones.
+- Not built yet: store settings other than the daily pull text, and a page where associates see their own phones or revoke their other ones. Anyone can forget the phone they're holding (4.14).
 
 ---
 
@@ -68,7 +68,7 @@ This table is the source of truth. The code for it is `lib/auth/permissions.ts`;
   - the user has been idle for **30 minutes** (`lastActiveAt` is too old), or
   - it reaches the absolute limit of about **10 hours** (`expiresAt`, roughly one shift), or
   - the user locks or logs out, or
-  - a manager disables the user or revokes the device, or the user revokes it.
+  - a manager disables the user or revokes the device, or the user revokes or forgets it (4.14).
 - An ended session is deleted from the database, not just marked.
 
 ### Manager access (very short-lived)
@@ -175,7 +175,7 @@ Moderators use these two flows as well, and get no password option on `/unlock`.
 1. On their trusted phone, "Forgot your PIN?" asks for their password and a new PIN. No other manager is needed.
 2. They're signed in without manager access. With no trusted phone, they use `/sign-in` (4.12) first.
 
-A request is dropped when the person unlocks or logs in with their old PIN, when it's rejected, when a manager removes the person, and, if it came from a trusted phone, when one of their phones is revoked. A request through the QR can't replace an open one from a trusted phone.
+A request is dropped when the person unlocks or logs in with their old PIN, when it's rejected, when a manager removes the person, and, if it came from a trusted phone, when one of their phones is revoked or forgotten. A request through the QR can't replace an open one from a trusted phone.
 
 ### 4.7 New phone (or lost device cookie)
 1. Colleague scans the store QR on the phone, taps "Log in" and enters their existing username and PIN.
@@ -203,7 +203,7 @@ If the email isn't verified:
 4. They are locked out on their next request.
 
 ### 4.10 Revoking a lost phone
-1. A manager revokes one device of any member, or a manager or moderator revokes one of their own other devices, on the member page. Associates can't yet.
+1. A manager revokes one device of any member, or a manager or moderator revokes one of their own other devices, on the member page. Associates can't revoke their other phones yet. The phone in your hand is forgotten instead (4.14).
 2. In the same transaction, `revokedAt` is set and every session on that device is deleted.
 3. Setting `revokedAt` alone is not enough, because existing sessions would keep working until they time out.
 
@@ -230,6 +230,12 @@ For anyone with a password on a browser that has no trusted device, so there's n
 3. The card takes the code, sends a new one, or changes a mistyped email and sends a code to the new address. Changing the email needs manager access; sending and checking a code need only a manager's or moderator's session, so someone who forgot their password can still verify (4.8). A verified email can't be changed here.
 4. A code works for 15 minutes and 5 tries, only for the address it was sent to. A new code replaces the old one. Only its hash is stored (`EmailVerification`, one row per user).
 5. Sending waits 60 seconds between codes to one address, with at most 5 an hour per user and per address.
+
+### 4.14 Forgetting this phone
+1. Anyone taps "Forget this phone" in the account menu, or "Not you? Forget this phone" on the PIN screen, and confirms. No PIN is asked: this only takes access away.
+2. In one transaction, this device is revoked and its sessions are deleted. An open PIN reset asked for from a trusted phone is dropped (4.6).
+3. Both cookies are cleared and the phone goes to `/unlock`, which says it isn't set up for a store.
+4. The account, PIN, password and other phones don't change. To use this phone again, they log in through the store QR (4.7) or `/sign-in` (4.12).
 
 ---
 

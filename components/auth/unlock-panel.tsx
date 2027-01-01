@@ -9,6 +9,7 @@ import {
   requestPinResetAction,
   resetPinWithPasswordAction,
 } from "@/actions/pin-reset.action";
+import { ForgetPhoneDialog } from "@/components/auth/forget-phone-dialog";
 import { NewPinForm, type NewPinFormValues } from "@/components/auth/new-pin-form";
 import { PinForm } from "@/components/auth/pin-form";
 import { PinResetCode } from "@/components/auth/pin-reset-code";
@@ -36,6 +37,7 @@ const LINK_CLASS = "h-11 text-base";
 export function UnlockPanel({ name, storeName, isManager, resetCode }: UnlockPanelProps) {
   const router = useRouter();
   const [mode, setMode] = useState<"pin" | "forgot" | "code">(resetCode ? "code" : "pin");
+  const [isForgetOpen, setIsForgetOpen] = useState(false);
   const [isCancelling, startCancel] = useTransition();
   // The request was approved, rejected or ran out since.
   const view = mode === "code" && !resetCode ? "pin" : mode;
@@ -97,14 +99,25 @@ export function UnlockPanel({ name, storeName, isManager, resetCode }: UnlockPan
         {view === "pin" && (
           <>
             <PinForm />
-            <Button
-              type="button"
-              variant="link"
-              className={LINK_CLASS}
-              onClick={() => setMode(resetCode ? "code" : "forgot")}
-            >
-              {resetCode ? "Show my reset code" : "Forgot your PIN?"}
-            </Button>
+            <div className="flex flex-col">
+              <Button
+                type="button"
+                variant="link"
+                className={LINK_CLASS}
+                onClick={() => setMode(resetCode ? "code" : "forgot")}
+              >
+                {resetCode ? "Show my reset code" : "Forgot your PIN?"}
+              </Button>
+              <Button
+                type="button"
+                variant="link"
+                className={LINK_CLASS}
+                onClick={() => setIsForgetOpen(true)}
+              >
+                Not you? Forget this phone
+              </Button>
+            </div>
+            <ForgetPhoneDialog open={isForgetOpen} onOpenChange={setIsForgetOpen} />
           </>
         )}
 

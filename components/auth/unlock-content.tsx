@@ -46,7 +46,13 @@ export async function UnlockContent() {
           a member? Tap Log in on that page.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-base text-muted-foreground">
+          Have a password?{" "}
+          <Link href="/sign-in" className="font-medium text-foreground underline underline-offset-4">
+            Sign in
+          </Link>
+        </p>
         <p className="text-base text-muted-foreground">
           Starting a new store?{" "}
           <Link href="/register" className="font-medium text-foreground underline underline-offset-4">
