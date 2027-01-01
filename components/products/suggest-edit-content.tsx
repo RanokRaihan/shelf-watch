@@ -40,6 +40,7 @@ export async function SuggestEditContent({ params }: { params: Promise<{ gtin: s
             name={product.name}
             brand={product.brand}
             size={product.size}
+            imageUrl={product.imageUrl}
             barcodeValue={product.barcodeValue}
           />
           <SuggestEditForm gtin={gtin} currentName={product.name} />
