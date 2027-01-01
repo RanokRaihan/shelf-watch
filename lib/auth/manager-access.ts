@@ -4,7 +4,7 @@ import { MANAGER_TTL_MS, MAX_FAILED_ATTEMPTS } from "@/lib/auth/auth-config";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/core/errors";
 import {
-  hitRollingLimit,
+  claimTry,
   isOverRollingLimit,
   MANAGER_PASSWORD_FAILURES,
 } from "@/lib/core/rate-limit";
@@ -14,6 +14,8 @@ import type { ManagerLoginValues } from "@/lib/validations/manager-login.validat
 
 const PAUSED =
   "Manager access is paused after too many wrong passwords. Try again in 24 hours.";
+
+const SESSION_ENDED = "Too many wrong passwords. Unlock with your PIN again.";
 
 // Manager access (docs/auth-flow.md 4.5 and 5): wrong passwords count on this session, and the 5th ends it.
 // They also count per user across sessions, so re-unlocking with the PIN doesn't reset them.
@@ -37,41 +39,45 @@ export async function confirmManagerPassword({
   }
 
   const failuresKey = `manager-password:user:${auth.user.id}`;
-  // Checked before the password, so a correct guess past the limit still fails.
-  if (await isOverRollingLimit(failuresKey, MANAGER_PASSWORD_FAILURES)) {
-    throw new AppError("RATE_LIMITED", PAUSED, { password: [PAUSED] });
+  // Both counts go up before the password is compared, so parallel guesses can't pass them.
+  const attempt = await claimTry([{ key: failuresKey, rule: MANAGER_PASSWORD_FAILURES }]);
+  if (!attempt) throw new AppError("RATE_LIMITED", PAUSED, { password: [PAUSED] });
+
+  const [claimed] = await db.session.updateManyAndReturn({
+    where: { id: auth.session.id, failedPasswordAttempts: { lt: MAX_FAILED_ATTEMPTS } },
+    data: { failedPasswordAttempts: { increment: 1 } },
+    select: { failedPasswordAttempts: true },
+  });
+  if (!claimed) {
+    await attempt.undo();
+    await endSession();
+    throw new AppError("UNAUTHENTICATED", SESSION_ENDED);
   }
 
   if (!(await verifySecret(password, user.passwordHash))) {
-    if (await hitRollingLimit(failuresKey, MANAGER_PASSWORD_FAILURES)) {
-      throw new AppError("RATE_LIMITED", PAUSED, { password: [PAUSED] });
-    }
-    // Atomic increment, so parallel guesses each count.
-    const { failedPasswordAttempts } = await db.session.update({
-      where: { id: auth.session.id },
-      data: { failedPasswordAttempts: { increment: 1 } },
-      select: { failedPasswordAttempts: true },
-    });
-    if (failedPasswordAttempts >= MAX_FAILED_ATTEMPTS) {
+    const left = MAX_FAILED_ATTEMPTS - claimed.failedPasswordAttempts;
+    if (left <= 0) {
       await endSession();
       // No field error, so the form toasts and refreshes to /unlock.
-      throw new AppError(
-        "UNAUTHENTICATED",
-        "Too many wrong passwords. Unlock with your PIN again.",
-      );
+      throw new AppError("UNAUTHENTICATED", SESSION_ENDED);
     }
-    const left = MAX_FAILED_ATTEMPTS - failedPasswordAttempts;
+    if (await isOverRollingLimit(failuresKey, MANAGER_PASSWORD_FAILURES)) {
+      throw new AppError("RATE_LIMITED", PAUSED, { password: [PAUSED] });
+    }
     const message = `Wrong password. ${left} ${left === 1 ? "try" : "tries"} left.`;
     throw new AppError("UNAUTHENTICATED", message, { password: [message] });
   }
 
-  await db.session.update({
+  await attempt.undo();
+  const { count } = await db.session.updateMany({
     where: { id: auth.session.id },
     data: {
       failedPasswordAttempts: 0,
       managerUntil: new Date(Date.now() + MANAGER_TTL_MS),
     },
   });
+  // A parallel wrong try ended the session meanwhile.
+  if (count === 0) throw new AppError("UNAUTHENTICATED", SESSION_ENDED);
 }
 
 /**

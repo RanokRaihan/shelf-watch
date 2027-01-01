@@ -15,7 +15,7 @@ Shelf Watch works like a store register, but on each colleague's own phone.
 
 There are **no shared store devices**. Every colleague uses their own personal phone. Every device belongs to exactly one user.
 
-A PIN never works on its own. It only works on a phone that has already been trusted for that user (see Device token below). This is what makes a short PIN safe enough: someone on the internet cannot just type a username and guess PINs.
+A PIN never works on its own. It only works on a phone that has already been trusted for that user (see Device token below). This is what makes a short PIN safe enough: someone on the internet cannot just type a username and guess PINs. The one exception is logging in on a new phone through the store QR (4.7), which needs the join link and allows only a few wrong PINs a day (section 5).
 
 The password is not a separate login. Managers and moderators unlock with their PIN like everyone else. When they open a page in the manage area, the app asks for their password and gives them manager access for a short time on top of their PIN session. A PIN alone never opens the manage area.
 
@@ -179,7 +179,7 @@ A request is dropped when the person unlocks or logs in with their old PIN, when
 
 ### 4.7 New phone (or lost device cookie)
 1. Colleague scans the store QR on the phone, taps "Log in" and enters their existing username and PIN.
-2. The user must belong to the link's store and be ACTIVE. Every failure shows "Wrong username or PIN."; wrong PINs count toward the PIN lockout.
+2. The user must belong to the link's store and be ACTIVE. Every failure shows "Wrong username or PIN."; wrong PINs have their own limits (section 5) and never lock the member's own phone.
 3. No approval: the user was already approved. A new approved Device is created and a session starts.
 4. In the same transaction, all the user's other devices are revoked and their sessions deleted, so a member has one phone at a time.
 5. If they forgot their PIN, "Forgot PIN?" on the same page starts a reset (4.6).
@@ -241,10 +241,13 @@ For anyone with a password on a browser that has no trusted device, so there's n
 
 ## 5. Brute force protection
 
+Every try is counted before the PIN or password is compared, so guesses sent at the same time can't get past a limit. A correct one is taken back off the count.
+
 ### PIN
 - Wrong PIN attempts are counted on the server (`failedPinAttempts` on User). Never trust a count kept in the browser.
 - After 5 wrong tries, lock that user with `lockedUntil`. The lock gets longer each time: about 1 minute, then 5, then 15.
 - A correct PIN resets the count. So does an approved PIN reset (4.6).
+- Logging in through the store QR (4.7) is counted separately (in `RateLimit`), so someone outside can't lock a member's own phone: 5 wrong PINs per member and IP in 15 minutes, and 10 per member in 24 hours from anywhere. Past that even the right PIN shows "Wrong username or PIN." The member can still unlock their trusted phone, use Forgot PIN (4.6), or `/sign-in` if they have a password.
 
 ### Password
 - Sign in (`/sign-in`, 4.12): wrong passwords are counted per user and IP (in `RateLimit`), not on the whole account, so someone who knows a username can't lock the real user out from elsewhere. 5 wrong tries from one IP block that user on that IP for the rest of a 15-minute window, and 20 in 24 hours block it for the day. A backstop of 100 wrong tries in 24 hours across all IPs blocks the user everywhere, to stop guessing spread over many IPs. While blocked the password isn't checked, and the page shows the same "Wrong username or password." as any other failure. `failedPasswordAttempts` and `passwordLockedUntil` on User are no longer used.

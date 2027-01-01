@@ -2,6 +2,7 @@ import "server-only";
 
 import { LOCK_STEPS_MS, MAX_FAILED_ATTEMPTS } from "@/lib/auth/auth-config";
 import type { ErrorCode } from "@/lib/core/action-result";
+import { AppError } from "@/lib/core/errors";
 import { db } from "@/lib/db";
 
 // Brute force protection shared by PIN and password (docs/auth-flow.md 5).
@@ -43,16 +44,28 @@ export function afterFailedAttempt(
   };
 }
 
-/** Counts a wrong PIN on the user (atomic, so parallel guesses each count) and saves any new lock. */
-export async function recordFailedPin(userId: string, now: number) {
-  const { failedPinAttempts } = await db.user.update({
-    where: { id: userId },
-    data: { failedPinAttempts: { increment: 1 } },
-    select: { failedPinAttempts: true },
+/**
+ * Counts a PIN try before it's compared, so parallel guesses can't pass the lock.
+ * Throws while locked. Returns what to throw if the PIN is wrong; a correct PIN must reset the count.
+ */
+export async function claimPinTry(userId: string) {
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+    const user = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { failedPinAttempts: true, lockedUntil: true },
+    });
+    const now = Date.now();
+    if (user.lockedUntil && user.lockedUntil.getTime() > now) {
+      const message = lockedMessage(user.lockedUntil, now, "PIN");
+      throw new AppError("FORBIDDEN", message, { pin: [message] });
+    }
+    const failedPinAttempts = user.failedPinAttempts + 1;
+    const failure = afterFailedAttempt(failedPinAttempts, now, "PIN");
+    await tx.user.update({
+      where: { id: userId },
+      data: { failedPinAttempts, lockedUntil: failure.lockedUntil },
+    });
+    return failure;
   });
-  const failure = afterFailedAttempt(failedPinAttempts, now, "PIN");
-  if (failure.lockedUntil) {
-    await db.user.update({ where: { id: userId }, data: { lockedUntil: failure.lockedUntil } });
-  }
-  return failure;
 }

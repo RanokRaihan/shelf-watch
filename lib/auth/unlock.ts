@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { DEVICE_COOKIE, SESSION_TTL_MS } from "@/lib/auth/auth-config";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/core/errors";
-import { lockedMessage, recordFailedPin } from "@/lib/auth/lockout";
+import { claimPinTry } from "@/lib/auth/lockout";
 import { verifySecret } from "@/lib/auth/passwords";
 import { getSession, isDeviceExpired, setAuthCookies } from "@/lib/auth/session";
 import { hashToken, newToken } from "@/lib/auth/tokens";
@@ -32,7 +32,6 @@ export async function requireTrustedDevice() {
               status: true,
               pinHash: true,
               passwordHash: true,
-              lockedUntil: true,
             },
           },
         },
@@ -92,8 +91,8 @@ export async function startDeviceSession(
  * PIN unlock (docs/auth-flow.md 4.4). The PIN only works on a trusted phone:
  * the `sw_device` cookie picks the user, so nobody types a username here.
  *
- * Wrong PINs are counted on the server (`failedPinAttempts`). Every
- * `MAX_FAILED_ATTEMPTS` wrong tries set `lockedUntil`, growing 1, 5, 15 min.
+ * Tries are counted on the server (`failedPinAttempts`) before the PIN is
+ * compared. Every `MAX_FAILED_ATTEMPTS` wrong tries set `lockedUntil`, growing 1, 5, 15 min.
  * While locked, the PIN isn't even checked.
  *
  * Does nothing if this phone already has a valid session.
@@ -103,15 +102,8 @@ export async function unlockWithPin({ pin }: UnlockValues): Promise<void> {
 
   const trusted = await requireTrustedDevice();
   const { user } = trusted.device;
-  const now = Date.now();
-
-  if (user.lockedUntil && user.lockedUntil.getTime() > now) {
-    const message = lockedMessage(user.lockedUntil, now, "PIN");
-    throw new AppError("FORBIDDEN", message, { pin: [message] });
-  }
-
+  const failure = await claimPinTry(user.id);
   if (!(await verifySecret(pin, user.pinHash))) {
-    const failure = await recordFailedPin(user.id, now);
     throw new AppError(failure.code, failure.message, { pin: [failure.message] });
   }
 
