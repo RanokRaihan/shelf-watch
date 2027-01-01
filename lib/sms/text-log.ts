@@ -4,7 +4,7 @@ import type { TextMessageKind, TextMessageStatus } from "@/app/generated/prisma/
 import { db } from "@/lib/db";
 import { sendSms } from "@/lib/sms/send-sms";
 import { monthStart } from "@/lib/sms/send-time";
-import { MONTHLY_SEGMENT_LIMIT } from "@/lib/sms/sms-config";
+import { MONTHLY_CODE_SEGMENT_LIMIT, MONTHLY_SEGMENT_LIMIT } from "@/lib/sms/sms-config";
 
 // Every text goes through here: reserve a `TextMessage` row under the monthly cap, then send it.
 
@@ -31,15 +31,21 @@ export async function segmentsThisMonth(now: Date): Promise<number> {
   return _sum.segments ?? 0;
 }
 
-/** Holds a PENDING row if the month has room. "taken" means this person already has a text for that day. */
+/** Holds a PENDING row if the month has room; codes also have their own smaller share. "taken" means this person already has a text for that day. */
 export async function reserveText(text: NewText, now: Date): Promise<Reservation> {
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CAP_LOCK_KEY})`;
-    const { _sum } = await tx.textMessage.aggregate({
-      where: { createdAt: { gte: monthStart(now) }, status: { in: COUNTED } },
-      _sum: { segments: true },
-    });
-    const overLimit = (_sum.segments ?? 0) + text.segments > MONTHLY_SEGMENT_LIMIT;
+    const used = async (kind?: TextMessageKind) => {
+      const { _sum } = await tx.textMessage.aggregate({
+        where: { kind, createdAt: { gte: monthStart(now) }, status: { in: COUNTED } },
+        _sum: { segments: true },
+      });
+      return _sum.segments ?? 0;
+    };
+    const overLimit =
+      (await used()) + text.segments > MONTHLY_SEGMENT_LIMIT ||
+      (text.kind === "PHONE_CODE" &&
+        (await used("PHONE_CODE")) + text.segments > MONTHLY_CODE_SEGMENT_LIMIT);
     const [row] = await tx.textMessage.createManyAndReturn({
       data: {
         ...text,

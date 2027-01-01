@@ -1,6 +1,9 @@
 // Limits for our texts. The cap is for the whole app, codes included, in Twilio billing segments.
 export const MONTHLY_SEGMENT_LIMIT = 500;
 
+// The most of that codes may use, so daily texts always have room (audit A17).
+export const MONTHLY_CODE_SEGMENT_LIMIT = 150;
+
 // A text more than this late (cron down) is skipped for the day.
 export const SEND_WINDOW_MINUTES = 180;
 

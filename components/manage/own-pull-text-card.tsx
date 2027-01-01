@@ -176,6 +176,7 @@ export function OwnPullTextCard({
   phone,
   on,
   isVerified,
+  needsEmail,
   hasActiveCode,
   repliedStop,
   storeHasSendTime,
@@ -184,6 +185,7 @@ export function OwnPullTextCard({
   phone: string;
   on: boolean;
   isVerified: boolean;
+  needsEmail: boolean;
   hasActiveCode: boolean;
   repliedStop: boolean;
   storeHasSendTime: boolean;
@@ -222,7 +224,7 @@ export function OwnPullTextCard({
             id="own-pull-text"
             className="mt-0.5"
             checked={on}
-            disabled={isPending || hasActiveCode || showPhoneForm}
+            disabled={isPending || hasActiveCode || showPhoneForm || needsEmail}
             onCheckedChange={(next) => run(next ? turnOnPullTextsAction : turnOffPullTextsAction)}
           />
           <div className="flex flex-col gap-2">
@@ -241,6 +243,10 @@ export function OwnPullTextCard({
             </p>
           </div>
         </div>
+
+        {needsEmail ? (
+          <p className="text-base">Verify your email above to turn on texts.</p>
+        ) : null}
 
         {error ? (
           <p role="alert" className="text-base font-medium text-destructive">
@@ -263,7 +269,7 @@ export function OwnPullTextCard({
                     type="button"
                     variant="outline"
                     className="h-12 text-base"
-                    disabled={isPending}
+                    disabled={isPending || needsEmail}
                     onClick={() => run(turnOnPullTextsAction)}
                   >
                     Resend code

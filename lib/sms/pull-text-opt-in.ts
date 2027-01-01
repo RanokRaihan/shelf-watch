@@ -5,6 +5,7 @@ import { randomInt } from "node:crypto";
 import type { Prisma, Role } from "@/app/generated/prisma/client";
 import { hashSecret, verifySecret } from "@/lib/auth/passwords";
 import { can } from "@/lib/auth/permissions";
+import { getClientIp } from "@/lib/core/client-ip";
 import { AppError } from "@/lib/core/errors";
 import { assertRateLimit, hitRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
 import { db } from "@/lib/db";
@@ -48,6 +49,7 @@ export type OwnPullTexts = {
   phone: string;
   on: boolean;
   isVerified: boolean;
+  needsEmail: boolean;
   hasActiveCode: boolean;
   repliedStop: boolean;
   storeHasSendTime: boolean;
@@ -59,6 +61,7 @@ export async function getOwnPullTexts(userId: string): Promise<OwnPullTexts> {
     select: {
       phone: true,
       verifiedPhone: true,
+      emailVerifiedAt: true,
       pullTexts: true,
       store: { select: { pullTextMinute: true } },
       phoneVerification: { select: { phone: true, attempts: true, expiresAt: true } },
@@ -77,6 +80,7 @@ export async function getOwnPullTexts(userId: string): Promise<OwnPullTexts> {
     phone: user.phone,
     on,
     isVerified,
+    needsEmail: !isVerified && !user.emailVerifiedAt,
     hasActiveCode:
       !on &&
       !!code &&
@@ -116,6 +120,10 @@ async function assertCanSendCode(userId: string, phone: string): Promise<void> {
       throw new AppError("RATE_LIMITED", "Too many codes today. Try again tomorrow.");
     }
   }
+  // Before the app-wide limit, so one person's refused tries don't use it up.
+  if (!(await hitRateLimit(`phone-code:ip:${await getClientIp()}`, RATE_LIMITS.phoneCodeIp))) {
+    throw new AppError("RATE_LIMITED", "Too many codes today. Try again tomorrow.");
+  }
   if (!(await hitRateLimit("phone-code:app", RATE_LIMITS.phoneCodeApp))) {
     throw new AppError("RATE_LIMITED", "We can't send more codes today. Try again tomorrow.");
   }
@@ -132,7 +140,7 @@ async function sendCode(storeId: string, userId: string, phone: string): Promise
   if (reservation.status !== "reserved") {
     throw new AppError(
       "CONFLICT",
-      "We can't send a code: this month's text limit was reached. Try again next month.",
+      "We can't send more codes: this month's text limit for codes was reached. Try again next month.",
     );
   }
 
@@ -164,11 +172,19 @@ async function sendCode(storeId: string, userId: string, phone: string): Promise
   throw new AppError("INTERNAL", "Couldn't send the code. Try again in a few minutes.");
 }
 
-/** Turns on the person's own texts. An unverified number gets a code first, and texts stay off until it's entered. */
+/** Turns on the person's own texts. An unverified number gets a code first (only with a verified email), and texts stay off until it's entered. */
 export async function turnOnOwnPullTexts(userId: string): Promise<{ status: "on" | "code-sent" }> {
   const user = await db.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { storeId: true, phone: true, verifiedPhone: true, pullTexts: true, status: true, role: true },
+    select: {
+      storeId: true,
+      phone: true,
+      verifiedPhone: true,
+      emailVerifiedAt: true,
+      pullTexts: true,
+      status: true,
+      role: true,
+    },
   });
   if (user.status !== "ACTIVE" || !RECEIVING_ROLES.includes(user.role)) {
     throw new AppError("FORBIDDEN", NOT_ALLOWED);
@@ -181,6 +197,9 @@ export async function turnOnOwnPullTexts(userId: string): Promise<{ status: "on"
       throw new AppError("CONFLICT", "Something changed on your account. Try again.");
     }
     return { status: "on" };
+  }
+  if (!user.emailVerifiedAt) {
+    throw new AppError("CONFLICT", "Verify your email first, then turn on texts.");
   }
   await sendCode(user.storeId, userId, user.phone);
   return { status: "code-sent" };

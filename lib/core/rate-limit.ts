@@ -22,7 +22,8 @@ export const RATE_LIMITS = {
   emailCodeAddress: { limit: 5, windowMs: HOUR },
   phoneCodeHour: { limit: 5, windowMs: HOUR },
   phoneCodeDay: { limit: 10, windowMs: 24 * HOUR },
-  // All stores together, so codes can't use up the monthly text limit.
+  phoneCodeIp: { limit: 10, windowMs: 24 * HOUR },
+  // All stores together. The monthly share is `MONTHLY_CODE_SEGMENT_LIMIT`.
   phoneCodeApp: { limit: 50, windowMs: 24 * HOUR },
   phoneChangeUser: { limit: 10, windowMs: HOUR },
   passwordResetIp: { limit: 5, windowMs: 15 * MINUTE },

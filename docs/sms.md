@@ -26,11 +26,11 @@ In `npm run dev` without `TWILIO_ACCOUNT_SID`, texts and codes print to the serv
 ## Turning it on
 
 1. The switch on `/manage/settings` is off by default. The consent wording (`lib/sms/pull-text-consent.ts`) and links to the Privacy Policy and Terms are always visible next to it.
-2. Turning it on texts a 6-digit code: 10 minutes, 5 tries, stored hashed. Texts start only after the right code. If that number is already verified for that person, no code is sent.
+2. Turning it on needs a verified email, then texts a 6-digit code: 10 minutes, 5 tries, stored hashed. Texts start only after the right code. If that number is already verified for that person, no code is sent.
 3. Each turn-on saves the time, wording and number in `PullTextConsent`.
 4. Changing the number turns texts off until the new one is verified.
 
-Codes are limited to one a minute, 5 an hour and 10 a day, per person and per number, and 50 a day for the whole app (`RATE_LIMITS` in `lib/core/rate-limit.ts`).
+Codes are limited to one a minute, 5 an hour and 10 a day, per person and per number, 10 a day per IP, and 50 a day for the whole app (`RATE_LIMITS` in `lib/core/rate-limit.ts`).
 
 ## The trigger (droplet crontab)
 
@@ -49,7 +49,7 @@ Vercel Cron would also work with the same secret (it sends the same header), but
 
 ## Limits and cost
 
-- `MONTHLY_SEGMENT_LIMIT` (500) in `lib/sms/sms-config.ts`, for the whole app, counted in Twilio segments per UTC calendar month, codes included. When it's used up, texts are skipped (logged as Skipped) and no codes go out until the 1st, and managers see a paused notice on Settings.
+- `MONTHLY_SEGMENT_LIMIT` (500) in `lib/sms/sms-config.ts`, for the whole app, counted in Twilio segments per UTC calendar month, codes included. Codes can use at most 150 of them (`MONTHLY_CODE_SEGMENT_LIMIT`), so daily texts always have at least 350; past that, only codes stop until the 1st. When all 500 are used up, texts are skipped (logged as Skipped) and no codes go out until the 1st, and managers see a paused notice on Settings.
 - Texts are built to fit one 160-character segment (plain GSM characters only), so one text is one segment.
 - Rough cost: a toll-free number is a couple of dollars a month, and each text is around a cent with carrier fees. Check Twilio's pricing page for current numbers.
 

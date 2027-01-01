@@ -141,7 +141,7 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 - A number is verified only while `User.verifiedPhone` equals `User.phone`. Pick recipients with `gettingPullTexts()`.
 - Send texts through `reserveText()` and `sendReservedText()` (`lib/sms/text-log.ts`), so they count toward the monthly limit.
 - Keep texts to one 160-character GSM-7 segment: run text through `toGsm()` (`lib/sms/pull-text-message.ts`). One emoji or curly quote switches the whole text to UCS-2 (70 characters a segment).
-- `MONTHLY_SEGMENT_LIMIT` counts Twilio segments, not texts, across all stores. Only SENT and PENDING rows count.
+- `MONTHLY_SEGMENT_LIMIT` counts Twilio segments, not texts, across all stores. Only SENT and PENDING rows count. Codes also have their own share of it (`MONTHLY_CODE_SEGMENT_LIMIT`).
 - `TextMessage` is unique per person and store day (`day` is null for codes): insert the row before sending, so two cron runs can't text twice.
 
 ### Phones and browsers
