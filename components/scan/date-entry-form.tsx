@@ -129,6 +129,7 @@ export function DateEntryForm({
           name={product.name}
           brand={product.brand}
           size={product.size}
+          imageUrl={product.imageUrl}
           barcodeValue={barcodeValue}
         />
         <ProductEditLink gtin={product.gtin} canEdit={canEdit} />

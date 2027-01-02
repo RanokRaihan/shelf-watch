@@ -1,5 +1,10 @@
 import { JoinPanel } from "@/components/auth/join-panel";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { getJoinStore } from "@/lib/auth/join";
 import { requireGuest } from "@/lib/auth/session";
 
@@ -7,7 +12,11 @@ import { requireGuest } from "@/lib/auth/session";
 // checked, so a signed-in phone goes to /pulls and a trusted or pending one
 // to /unlock or /pending, even from an old QR. Reads cookies and params, so
 // render it inside Suspense (cacheComponents).
-export async function JoinContent({ params }: { params: Promise<{ token: string }> }) {
+export async function JoinContent({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
   await requireGuest();
 
   const { token } = await params;
@@ -17,7 +26,9 @@ export async function JoinContent({ params }: { params: Promise<{ token: string 
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-xl">This QR code doesn&apos;t work anymore</CardTitle>
+          <CardTitle className="text-xl">
+            This QR code doesn&apos;t work anymore
+          </CardTitle>
           <CardDescription className="text-base">
             Your store may have printed a new one. Ask your manager to show you
             the current QR code, then scan it again.

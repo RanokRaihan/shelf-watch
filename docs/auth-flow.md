@@ -15,7 +15,7 @@ Shelf Watch works like a store register, but on each colleague's own phone.
 
 There are **no shared store devices**. Every colleague uses their own personal phone. Every device belongs to exactly one user.
 
-A PIN never works on its own. It only works on a phone that has already been trusted for that user (see Device token below). This is what makes a short PIN safe enough: someone on the internet cannot just type a username and guess PINs.
+A PIN never works on its own. It only works on a phone that has already been trusted for that user (see Device token below). This is what makes a short PIN safe enough: someone on the internet cannot just type a username and guess PINs. The one exception is logging in on a new phone through the store QR (4.7), which needs the join link and allows only a few wrong PINs a day (section 5).
 
 The password is not a separate login. Managers and moderators unlock with their PIN like everyone else. When they open a page in the manage area, the app asks for their password and gives them manager access for a short time on top of their PIN session. A PIN alone never opens the manage area.
 
@@ -45,7 +45,7 @@ This table is the source of truth. The code for it is `lib/auth/permissions.ts`;
 - Everyone can act only on their own store's data.
 - New members always join as associates.
 - A moderator with no password can't open the manage area, and doesn't see links to it. People get a password before their role starts (4.11), so this shouldn't happen.
-- Not built yet: store settings other than the daily pull text, and a page where associates see or revoke their own phones.
+- Not built yet: store settings other than the daily pull text, and a page where associates see their own phones or revoke their other ones. Anyone can forget the phone they're holding (4.14).
 
 ---
 
@@ -68,7 +68,7 @@ This table is the source of truth. The code for it is `lib/auth/permissions.ts`;
   - the user has been idle for **30 minutes** (`lastActiveAt` is too old), or
   - it reaches the absolute limit of about **10 hours** (`expiresAt`, roughly one shift), or
   - the user locks or logs out, or
-  - a manager disables the user or revokes the device, or the user revokes it.
+  - a manager disables the user or revokes the device, or the user revokes or forgets it (4.14).
 - An ended session is deleted from the database, not just marked.
 
 ### Manager access (very short-lived)
@@ -85,7 +85,7 @@ The database row is the truth. When a manager removes a person or a lost phone, 
 
 ## 3. How every request is checked
 
-There is one helper (in `lib/auth.ts`) that every protected page and every server action uses. Roughly:
+There is one helper (in `lib/auth/session.ts`) that every protected page and every server action uses. Roughly:
 
 1. Read the `sw_session` cookie and hash it.
 2. Find the Session row, including its user and device.
@@ -175,11 +175,11 @@ Moderators use these two flows as well, and get no password option on `/unlock`.
 1. On their trusted phone, "Forgot your PIN?" asks for their password and a new PIN. No other manager is needed.
 2. They're signed in without manager access. With no trusted phone, they use `/sign-in` (4.12) first.
 
-A request is dropped when the person unlocks or logs in with their old PIN, when it's rejected, when a manager removes the person, and, if it came from a trusted phone, when one of their phones is revoked. A request through the QR can't replace an open one from a trusted phone.
+A request is dropped when the person unlocks or logs in with their old PIN, when it's rejected, when a manager removes the person, and, if it came from a trusted phone, when one of their phones is revoked or forgotten. A request through the QR can't replace an open one from a trusted phone.
 
 ### 4.7 New phone (or lost device cookie)
 1. Colleague scans the store QR on the phone, taps "Log in" and enters their existing username and PIN.
-2. The user must belong to the link's store and be ACTIVE. Every failure shows "Wrong username or PIN."; wrong PINs count toward the PIN lockout.
+2. The user must belong to the link's store and be ACTIVE. Every failure shows "Wrong username or PIN."; wrong PINs have their own limits (section 5) and never lock the member's own phone.
 3. No approval: the user was already approved. A new approved Device is created and a session starts.
 4. In the same transaction, all the user's other devices are revoked and their sessions deleted, so a member has one phone at a time.
 5. If they forgot their PIN, "Forgot PIN?" on the same page starts a reset (4.6).
@@ -203,7 +203,7 @@ If the email isn't verified:
 4. They are locked out on their next request.
 
 ### 4.10 Revoking a lost phone
-1. A manager revokes one device of any member, or a manager or moderator revokes one of their own other devices, on the member page. Associates can't yet.
+1. A manager revokes one device of any member, or a manager or moderator revokes one of their own other devices, on the member page. Associates can't revoke their other phones yet. The phone in your hand is forgotten instead (4.14).
 2. In the same transaction, `revokedAt` is set and every session on that device is deleted.
 3. Setting `revokedAt` alone is not enough, because existing sessions would keep working until they time out.
 
@@ -231,14 +231,23 @@ For anyone with a password on a browser that has no trusted device, so there's n
 4. A code works for 15 minutes and 5 tries, only for the address it was sent to. A new code replaces the old one. Only its hash is stored (`EmailVerification`, one row per user).
 5. Sending waits 60 seconds between codes to one address, with at most 5 an hour per user and per address.
 
+### 4.14 Forgetting this phone
+1. Anyone taps "Forget this phone" in the account menu, or "Not you? Forget this phone" on the PIN screen, and confirms. No PIN is asked: this only takes access away.
+2. In one transaction, this device is revoked and its sessions are deleted. An open PIN reset asked for from a trusted phone is dropped (4.6).
+3. Both cookies are cleared and the phone goes to `/unlock`, which says it isn't set up for a store.
+4. The account, PIN, password and other phones don't change. To use this phone again, they log in through the store QR (4.7) or `/sign-in` (4.12).
+
 ---
 
 ## 5. Brute force protection
+
+Every try is counted before the PIN or password is compared, so guesses sent at the same time can't get past a limit. A correct one is taken back off the count.
 
 ### PIN
 - Wrong PIN attempts are counted on the server (`failedPinAttempts` on User). Never trust a count kept in the browser.
 - After 5 wrong tries, lock that user with `lockedUntil`. The lock gets longer each time: about 1 minute, then 5, then 15.
 - A correct PIN resets the count. So does an approved PIN reset (4.6).
+- Logging in through the store QR (4.7) is counted separately (in `RateLimit`), so someone outside can't lock a member's own phone: 5 wrong PINs per member and IP in 15 minutes, and 10 per member in 24 hours from anywhere. Past that even the right PIN shows "Wrong username or PIN." The member can still unlock their trusted phone, use Forgot PIN (4.6), or `/sign-in` if they have a password.
 
 ### Password
 - Sign in (`/sign-in`, 4.12): wrong passwords are counted per user and IP (in `RateLimit`), not on the whole account, so someone who knows a username can't lock the real user out from elsewhere. 5 wrong tries from one IP block that user on that IP for the rest of a 15-minute window, and 20 in 24 hours block it for the day. A backstop of 100 wrong tries in 24 hours across all IPs blocks the user everywhere, to stop guessing spread over many IPs. While blocked the password isn't checked, and the page shows the same "Wrong username or password." as any other failure. `failedPasswordAttempts` and `passwordLockedUntil` on User are no longer used.
@@ -272,5 +281,5 @@ For anyone with a password on a browser that has no trusted device, so there's n
 
 - **iOS home screen and cookies.** On iPhone, an app added to the home screen may not share cookies with Safari. A colleague who joins in Safari through the QR and then adds the app to the home screen may open it with no device token. Test this on a real iPhone. The member can scan the QR again and use "Log in" (4.7), which revokes the Safari device.
 - **Offline.** PIN checks need a network connection. For version 1, show a clear "No connection" message. Offline unlock is a later feature.
-- **Phone number.** Required on every user and unique. Stored as E.164 (for example `+12155551234`). Used for the daily morning text to the manager.
+- **Phone number.** Required on every user and unique. Stored as E.164 (for example `+12155551234`). Used for the daily pull text to managers and moderators who turned it on.
 - **Username** is unique across the whole app, not per store.

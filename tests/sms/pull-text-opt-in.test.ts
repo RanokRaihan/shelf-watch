@@ -13,10 +13,14 @@ import {
 } from "@/lib/sms/pull-text-opt-in";
 import { turnOffMemberPullTexts } from "@/lib/sms/pull-texts";
 import { sendSms } from "@/lib/sms/send-sms";
-import { MONTHLY_SEGMENT_LIMIT } from "@/lib/sms/sms-config";
+import { MONTHLY_CODE_SEGMENT_LIMIT, MONTHLY_SEGMENT_LIMIT } from "@/lib/sms/sms-config";
+import { reserveText } from "@/lib/sms/text-log";
 import { changeMemberRole } from "@/lib/store/roles";
 
 vi.mock("@/lib/sms/send-sms", () => ({ sendSms: vi.fn() }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-forwarded-for": "203.0.113.71" }),
+}));
 const sendSmsMock = vi.mocked(sendSms);
 
 describe("consent wording", () => {
@@ -73,7 +77,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("pull text opt-in (database)", (
     sendSmsMock.mockReset().mockResolvedValue({ status: "SENT", sid: "SM1", segments: 1 });
     await clean();
     storeId = (await db.store.create({ data: { name: STORE } })).id;
-    const base = { storeId, name: "Tester", pinHash: "x", passwordHash: "x", status: "ACTIVE" } as const;
+    const base = { storeId, name: "Tester", pinHash: "x", passwordHash: "x", status: "ACTIVE", emailVerifiedAt: new Date() } as const;
     userId = (await db.user.create({ data: { ...base, username: "opt_in_mod", phone: PHONE, role: "MODERATOR" } })).id;
     managerId = (
       await db.user.create({ data: { ...base, username: "opt_in_mgr", phone: "+12155554003", role: "MANAGER" } })
@@ -89,7 +93,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("pull text opt-in (database)", (
     expect(await turnOnOwnPullTexts(userId)).toEqual({ status: "code-sent" });
     expect(sendSmsMock).toHaveBeenCalledExactlyOnceWith(
       PHONE,
-      `ShelfWatch: your code is ${lastCode()}. It expires in 10 minutes.`,
+      `ShelfWatch: your code is ${lastCode()}. It expires in 10 minutes. Do not share it with anyone.`,
     );
     expect((await user()).pullTexts).toBe(false);
     expect(await getOwnPullTexts(userId)).toMatchObject({ on: false, hasActiveCode: true });
@@ -186,6 +190,48 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("pull text opt-in (database)", (
     });
     await expect(turnOnOwnPullTexts(userId)).rejects.toThrow(/text limit/);
     expect(sendSmsMock).not.toHaveBeenCalled();
+  });
+
+  it("needs a verified email before a code is sent", async () => {
+    await db.user.update({ where: { id: userId }, data: { emailVerifiedAt: null } });
+    expect(await getOwnPullTexts(userId)).toMatchObject({ needsEmail: true });
+    await expect(turnOnOwnPullTexts(userId)).rejects.toThrow("Verify your email first");
+    expect(sendSmsMock).not.toHaveBeenCalled();
+    expect(await db.textMessage.count({ where: { userId } })).toBe(0);
+  });
+
+  it("doesn't need a verified email for a number that's already verified", async () => {
+    await db.user.update({ where: { id: userId }, data: { emailVerifiedAt: null, verifiedPhone: PHONE } });
+    expect(await getOwnPullTexts(userId)).toMatchObject({ needsEmail: false });
+    expect(await turnOnOwnPullTexts(userId)).toEqual({ status: "on" });
+  });
+
+  const useCodes = (segments: number) =>
+    db.textMessage.create({ data: { storeId, userId: managerId, kind: "PHONE_CODE", status: "SENT", segments } });
+
+  it("stops codes at their own share and leaves room for daily texts", async () => {
+    await useCodes(MONTHLY_CODE_SEGMENT_LIMIT);
+    await expect(turnOnOwnPullTexts(userId)).rejects.toThrow(/text limit/);
+    expect(sendSmsMock).not.toHaveBeenCalled();
+    const daily = { storeId, userId, kind: "PULL_TEXT", day: new Date("2000-01-01"), segments: 1 } as const;
+    expect(await reserveText(daily, new Date())).toMatchObject({ status: "reserved" });
+  });
+
+  it("keeps parallel codes within the share", async () => {
+    await useCodes(MONTHLY_CODE_SEGMENT_LIMIT - 2);
+    const code = { storeId, userId, kind: "PHONE_CODE", day: null, segments: 1 } as const;
+    const results = await Promise.all(Array.from({ length: 6 }, () => reserveText(code, new Date())));
+    expect(results.filter((result) => result.status === "reserved")).toHaveLength(2);
+  });
+
+  it("limits codes per IP without using up the app's daily codes", async () => {
+    const day = 24 * 60 * 60_000;
+    const windowStart = new Date(Date.now() - (Date.now() % day));
+    await db.rateLimit.create({ data: { key: "phone-code:ip:203.0.113.71", windowStart, count: 9 } });
+    await turnOnOwnPullTexts(userId);
+    await expect(turnOnOwnPullTexts(managerId)).rejects.toMatchObject({ code: "RATE_LIMITED" });
+    expect(sendSmsMock).toHaveBeenCalledTimes(1);
+    expect((await db.rateLimit.findFirstOrThrow({ where: { key: "phone-code:app" } })).count).toBe(1);
   });
 
   it("explains STOP and other failures, and stays off", async () => {

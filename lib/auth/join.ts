@@ -7,8 +7,13 @@ import { SESSION_TTL_MS } from "@/lib/auth/auth-config";
 import { db } from "@/lib/db";
 import { getClientIp } from "@/lib/core/client-ip";
 import { AppError } from "@/lib/core/errors";
-import { assertRateLimit, MAX_PENDING_MEMBERS, RATE_LIMITS } from "@/lib/core/rate-limit";
-import { recordFailedPin } from "@/lib/auth/lockout";
+import {
+  assertRateLimit,
+  claimTry,
+  MAX_PENDING_MEMBERS,
+  RATE_LIMITS,
+  REJOIN_FAILURES,
+} from "@/lib/core/rate-limit";
 import { hashSecret, verifySecret } from "@/lib/auth/passwords";
 import { assertGuest, setAuthCookies, setDeviceCookie } from "@/lib/auth/session";
 import { hashToken, newToken } from "@/lib/auth/tokens";
@@ -133,36 +138,43 @@ function getDummyPinHash() {
  * the member was already approved. On success the phone gets a new approved
  * device and a session, and every other device of the user is revoked.
  *
- * Every failure, a lock included, shows the same message so the public QR
- * can't be used to find usernames. Wrong PINs count toward the PIN lockout.
+ * Every failure, a used-up limit included, shows the same message so the public
+ * QR can't be used to find usernames. Wrong PINs have their own limits
+ * (`REJOIN_FAILURES`) and never lock the member's own phone.
  */
 export async function rejoinStore(values: RejoinValues): Promise<void> {
   await assertGuest();
-  await assertRateLimit(`rejoin:ip:${await getClientIp()}`, RATE_LIMITS.rejoinIp);
+  const ip = await getClientIp();
+  await assertRateLimit(`rejoin:ip:${ip}`, RATE_LIMITS.rejoinIp);
 
   const invite = await findActiveInvite(db, values.token);
   if (!invite) throw new AppError("NOT_FOUND", INVALID_LINK);
 
   const user = await db.user.findFirst({
     where: { username: values.username.trim().toLowerCase(), storeId: invite.storeId },
-    select: { id: true, status: true, pinHash: true, lockedUntil: true },
+    select: { id: true, status: true, pinHash: true },
   });
 
-  const now = Date.now();
-  const locked = !!user?.lockedUntil && user.lockedUntil.getTime() > now;
+  const attempt =
+    user?.status === "ACTIVE" &&
+    (await claimTry([
+      { key: `rejoin-fail:user:${user.id}:ip:${ip}`, rule: REJOIN_FAILURES.pair },
+      { key: `rejoin-fail:user:${user.id}`, rule: REJOIN_FAILURES.user },
+    ]));
 
-  if (!user || user.status !== "ACTIVE" || locked) {
+  if (!user || !attempt) {
     await verifySecret(values.pin, await getDummyPinHash());
     throw new AppError("UNAUTHENTICATED", WRONG_LOGIN);
   }
 
   if (!(await verifySecret(values.pin, user.pinHash))) {
-    await recordFailedPin(user.id, now);
     throw new AppError("UNAUTHENTICATED", WRONG_LOGIN);
   }
+  await attempt.undo();
 
   const deviceToken = newToken();
   const sessionToken = newToken();
+  const now = Date.now();
   const at = new Date(now);
 
   await db.$transaction(async (tx) => {

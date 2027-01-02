@@ -1,6 +1,6 @@
 # SMS consent
 
-Nobody gets the daily pull text unless they turn it on themselves, next to the consent wording, and prove the number is theirs with a texted code. Setup, cost and the cron are in `docs/sms.md`.
+Nobody gets the daily pull text unless they turn it on themselves, next to the consent wording, and prove the number is theirs with a texted code. Setup, cost and the cron are in `docs/setup/sms.md`.
 
 ## What the user sees
 
@@ -13,13 +13,13 @@ Only managers and moderators can get the text. The switch is on Manage > Setting
 
    > Text me a daily pull reminder from ShelfWatch. Up to 1 message a day. Message and data rates may apply. Reply STOP to stop, HELP for help.
 
-3. They turn on the switch and get this text:
+3. They turn on the switch and get this text. If their email isn't verified yet, the switch is disabled and the card asks them to verify it first:
 
-   > ShelfWatch: your code is 123456. It expires in 10 minutes.
+   > ShelfWatch: your code is 123456. It expires in 10 minutes. Do not share it with anyone.
 
 4. They enter the code and tap "Verify and turn on". Texts are now on. Until then the switch stays off.
 
-If they already verified that number, there's no code: the switch turns on right away.
+If they already verified that number, there's no code and no email check: the switch turns on right away.
 
 ### The daily text
 
@@ -52,7 +52,7 @@ In every case texts stay off.
 
 1. `turnOnPullTextsAction` takes the user from the session, never from the request, so nobody can turn on someone else's texts. It needs the `pullTexts.receive` permission.
 2. If `User.verifiedPhone` equals `User.phone`, it skips to step 5.
-3. Otherwise it checks the code limits, holds a place under the monthly text limit, saves a hash of the code in `PhoneVerification` and sends the text.
+3. Otherwise it checks that their email is verified and the code limits, holds a place under the monthly text limit, saves a hash of the code in `PhoneVerification` and sends the text.
 4. `confirmPhoneCode` counts the try before comparing the code, so parallel guesses can't get past 5.
 5. In one transaction it checks that the person is still an active manager or moderator with the same number, sets `pullTexts` and `verifiedPhone`, and saves the consent.
 
@@ -77,10 +77,10 @@ Twilio handles these replies; they never reach the app. After a STOP, Twilio ref
 
 ### Limits
 
-- **Codes:** one a minute, 5 an hour and 10 a day, per person and per number, and 50 a day for the whole app.
+- **Codes:** one a minute, 5 an hour and 10 a day, per person and per number, 10 a day per IP, and 50 a day for the whole app.
 - **Code life:** 10 minutes, 5 tries. A new code replaces the old one.
 - **Number changes:** 10 an hour per person.
-- **All texts:** 500 Twilio segments a month for the whole app, codes included.
+- **All texts:** 500 Twilio segments a month for the whole app, codes included. Codes can use at most 150 of them.
 
 ## Where the code is
 

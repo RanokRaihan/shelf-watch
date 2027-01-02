@@ -22,7 +22,8 @@ export const RATE_LIMITS = {
   emailCodeAddress: { limit: 5, windowMs: HOUR },
   phoneCodeHour: { limit: 5, windowMs: HOUR },
   phoneCodeDay: { limit: 10, windowMs: 24 * HOUR },
-  // All stores together, so codes can't use up the monthly text limit.
+  phoneCodeIp: { limit: 10, windowMs: 24 * HOUR },
+  // All stores together. The monthly share is `MONTHLY_CODE_SEGMENT_LIMIT`.
   phoneCodeApp: { limit: 50, windowMs: 24 * HOUR },
   phoneChangeUser: { limit: 10, windowMs: HOUR },
   passwordResetIp: { limit: 5, windowMs: 15 * MINUTE },
@@ -45,6 +46,12 @@ export const SIGN_IN_FAILURES = {
   user: { limit: 100, periodMs: 24 * HOUR },
 } as const satisfies { pair: RateLimitRule; pairDaily: RollingRule; user: RollingRule };
 
+// Wrong PINs in the store QR login (audit A15). Kept off the User lock, so outsiders can't lock a member's own phone.
+export const REJOIN_FAILURES = {
+  pair: { limit: 5, windowMs: 15 * MINUTE },
+  user: { limit: 10, periodMs: 24 * HOUR },
+} as const satisfies { pair: RateLimitRule; user: RollingRule };
+
 export const MAX_PENDING_MEMBERS = 25;
 
 const TOO_MANY = "Too many tries. Wait a few minutes and try again.";
@@ -56,8 +63,7 @@ function cleanUpOldWindows(now: number) {
     .catch((error) => console.error("[rate-limit] cleanup failed", error));
 }
 
-async function countHit(key: string, windowMs: number): Promise<number> {
-  const now = Date.now();
+async function countHit(key: string, windowMs: number, now = Date.now()): Promise<number> {
   const windowStart = windowStartOf(now, windowMs);
   const { count } = await db.rateLimit.upsert({
     where: { key_windowStart: { key, windowStart } },
@@ -88,9 +94,9 @@ export async function isOverRateLimit(key: string, { limit, windowMs }: RateLimi
 }
 
 // Rolling counts sum hourly windows, so `periodMs` can't be longer than the cleanup age.
-async function sumRecentHits(key: string, periodMs: number): Promise<number> {
+async function sumRecentHits(key: string, periodMs: number, before?: Date): Promise<number> {
   const { _sum } = await db.rateLimit.aggregate({
-    where: { key, windowStart: { gt: new Date(Date.now() - periodMs) } },
+    where: { key, windowStart: { gt: new Date(Date.now() - periodMs), lt: before } },
     _sum: { count: true },
   });
   return _sum.count ?? 0;
@@ -101,10 +107,43 @@ export async function isOverRollingLimit(key: string, { limit, periodMs }: Rolli
   return (await sumRecentHits(key, periodMs)) >= limit;
 }
 
-/** Counts one hit; true when that hit reaches the rolling limit. */
-export async function hitRollingLimit(key: string, { limit, periodMs }: RollingRule): Promise<boolean> {
-  await countHit(key, HOUR);
-  return (await sumRecentHits(key, periodMs)) >= limit;
+export type TryLimit = { key: string; rule: RateLimitRule | RollingRule };
+
+/**
+ * Counts a try at a secret before it's compared, so parallel guesses can't pass a limit.
+ * Null when any limit is used up; that try isn't counted. Call `undo` when the secret was right.
+ */
+export async function claimTry(limits: TryLimit[]): Promise<{ undo: () => Promise<void> } | null> {
+  const over = await Promise.all(
+    limits.map(({ key, rule }) =>
+      "windowMs" in rule ? isOverRateLimit(key, rule) : isOverRollingLimit(key, rule),
+    ),
+  );
+  if (over.some(Boolean)) return null;
+
+  const now = Date.now();
+  const counted: { key: string; windowStart: Date }[] = [];
+  const undo = async () => {
+    if (counted.length === 0) return;
+    await db.rateLimit.updateMany({
+      where: { OR: counted, count: { gt: 0 } },
+      data: { count: { decrement: 1 } },
+    });
+  };
+
+  for (const { key, rule } of limits) {
+    const windowMs = "windowMs" in rule ? rule.windowMs : HOUR;
+    const count = await countHit(key, windowMs, now);
+    const windowStart = windowStartOf(now, windowMs);
+    counted.push({ key, windowStart });
+    // Older windows plus this try's own place, so a burst lets exactly the limit through.
+    const earlier = "windowMs" in rule ? 0 : await sumRecentHits(key, rule.periodMs, windowStart);
+    if (earlier + count > rule.limit) {
+      await undo();
+      return null;
+    }
+  }
+  return { undo };
 }
 
 export async function assertRateLimit(key: string, rule: RateLimitRule): Promise<void> {
