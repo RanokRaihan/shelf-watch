@@ -20,7 +20,8 @@ Current architecture decisions and why they were made. When a decision changes, 
 - 2026-11-05: Dark mode the shadcn way: `next-themes`, `ThemeProvider` in the root layout, default theme `system`. In `app/globals.css` the `dark` variant is `&:is(.dark *)`. `ModeToggle` is one click (no dropdown). `disableTransitionOnChange` is left off on purpose, because it cancels the icon animation.
 - 2026-11-05: Neutral theme tokens everywhere, with `primary` as the only accent. No hardcoded colors.
 - 2026-11-05: `button` and `input` keep shadcn's stock sizes. Phone-first touch sizes are set per use with `className`.
-- 2026-11-08: Pages stay thin; sections live in `components/<feature>/`. The landing page (`app/page.tsx`) and `app/not-found.tsx` still keep their sections inline and haven't been split yet.
+- 2026-11-08: Pages stay thin; sections live in `components/<feature>/`. The landing page (`app/page.tsx`) and `app/not-found.tsx` still keep most sections inline and haven't been split yet; the landing video is in `components/landing/`.
+- 2027-01-01: The landing page video (`public/how-it-works.mp4`, with a poster) is self-hosted, not a YouTube embed, so there are no third-party cookies or tracking. It plays with sound on a tap and never autoplays; `preload="none"` means nothing but the poster downloads before that. It has no captions file because the on-screen words match the voiceover.
 - 2026-11-08: Every signed-in user gets the same account dropdown (initials button). "Log out" is for everyone, "Manage store" only for people who can open the manage area. Add future menu pages to its `links` array.
 - 2026-11-08: Manager pages with tabs live in the `app/(app)/manage/(tabs)/` route group, whose layout renders `ManageNav` under `AppNav`. `/manage/login` sits outside the group, so it has no tabs. `app/(app)/layout.tsx` doesn't render `main`; pages and nested layouts use `AppMain`, and `APP_CONTAINER` keeps the header, tab bar and content the same width. One responsive layout: tabs scroll sideways on narrow screens, no hamburger or sidebar. The header isn't sticky, so the tab bar isn't either.
 - 2026-11-08: The QR and its printed text use fixed black on white instead of theme tokens, so codes stay scannable and print readably in dark mode.
@@ -55,7 +56,7 @@ Current architecture decisions and why they were made. When a decision changes, 
 - 2026-11-08: PIN unlock submits only on the Unlock button or Enter, never when the boxes fill. Lockout uses existing columns: `failedPinAttempts` keeps counting across locks and resets only on a correct PIN, so `failedPinAttempts / 5` gives the step (1, 5, 15 min). Unlock replaces any old session on the device, so a phone has at most one. A PIN session has no manager access. Everyone lands on `/pulls` after unlocking.
 - 2026-12-21: The permission table in auth-flow 1.1 lives in one place, `lib/auth/permissions.ts`, as named permissions with their roles. Pages and actions ask for a permission (`requirePermission("members.remove")`), never a role, so a change to the table is a change to one file. The role checks left in `lib/` are about the target, not the actor (managers can't be removed, and they reset their PIN with a password).
 - 2026-12-21: Someone whose role allows the manage area but who has no password counts as not allowed in (`canOpenManage()`): no "Manage store" link, "Suggest a fix" instead of Edit, and `/manage` goes to `/pulls`. Sending them to a password screen they can't pass would be a dead end. `getSession()` returns `hasPassword`, never the hash.
-- 2026-11-08: Manager access needs a role that may open the manage area plus a password confirmed in the last 15 minutes (`Session.managerUntil`). Lock clears `managerUntil` and goes to `/pulls`; the PIN session stays. After the password it always returns to `/manage` (no `?next=` until there are more manager pages).
+- 2026-11-08: Manager access needs a role that may open the manage area plus a password confirmed in the last 15 minutes (`Session.managerUntil`). Lock clears `managerUntil` and goes to `/pulls`; the PIN session stays. After the password it returns to the page that asked for it (`?next=`, only `/manage` paths), or `/manage`.
 - 2026-11-08: Joining creates a PENDING ASSOCIATE and an unapproved Device in the store found from the token on the server (the form never sends a store id), sets only `sw_device`, and the client goes to `/pending`. A revoked or unknown device can join again, replacing its `sw_device`.
 - 2026-11-09: Password sign-in at `/sign-in` is guest-only, so it always creates a new approved Device and replaces `sw_device`; the session starts with manager access. Every failure, locked included, says "Wrong username or password." with no tries-left count, and unknown users are checked against a dummy hash so timing doesn't leak.
 - 2026-11-22: Password lockout is split. `/sign-in` counts wrong passwords per user and IP in `RateLimit` (`SIGN_IN_FAILURES`: 5 per 15 min and 20 per 24 hours per pair, 100 per 24 hours per user across IPs), so nobody can keep a manager locked out from elsewhere; the User fields `failedPasswordAttempts` and `passwordLockedUntil` are unused. `/manage/login` counts on `Session.failedPasswordAttempts`, and the 5th wrong password deletes the session (back to the PIN), so nobody outside can lock a manager out of manager access.
@@ -65,7 +66,6 @@ Current architecture decisions and why they were made. When a decision changes, 
 - 2026-12-19: A PIN reset through the QR creates no `Device` until approval (its token hash waits on the request). The phone looks like any guest, so neither the answer, its timing (`after()`) nor later visits show whether a username exists.
 - 2026-12-19: Managers reset their PIN with their password on a trusted phone, sharing the `/sign-in` wrong-password limits (`lib/auth/password-check.ts`). It doesn't give manager access.
 - 2026-12-18: Email goes through Resend (`lib/email/send-email.ts`, 8 s timeout). In development without `RESEND_API_KEY` it prints to the server console.
-- 2026-11-08: The device and entry helpers live in `lib/auth/session.ts` (auth-flow calls it `lib/auth.ts`).
 
 ## Members
 
@@ -112,7 +112,6 @@ Current architecture decisions and why they were made. When a decision changes, 
 - 2026-12-21: Roles are MANAGER, MODERATOR and ASSOCIATE. MODERATOR came back with the permission table (see Auth). Managers assign roles on the member page (see Members).
 - 2026-11-07: `User.username` is unique across all stores.
 - 2026-11-21: Rate limits are fixed-window counters in Postgres (`RateLimit`, one row per key and window, incremented with an atomic upsert), so they hold across restarts and instances. Limits are in `RATE_LIMITS` (`lib/core/rate-limit.ts`): register, join (per IP and per join token), rejoin and sign-in per IP, and lookup per store. Provider calls have per-provider caps (`providerCaps()` in `lib/products/lookup/lookup-config.ts`); a capped provider is skipped, and if nothing else finds the item the lookup fails (manual entry) instead of erroring. Product saves are limited per store and edit suggestions per user. Wrong `/manage/login` passwords are also counted per user over a rolling 24 hours (`MANAGER_PASSWORD_FAILURES`, summed from hourly windows); at 20, manager access is refused even with the right password until old misses age out, so re-unlocking with the PIN can't reset the count. Join also refuses new requests while a store has `MAX_PENDING_MEMBERS` pending. The client IP is the first `x-forwarded-for` entry (`getClientIp()`), so production must sit behind a proxy that overwrites that header. Old windows are deleted now and then during a hit, so no cron is needed. Tries at a PIN or password are counted before the slow hash comparison (`claimTry()`, `claimPinTry()`) and taken back when right, so parallel guesses can't pass a limit.
-
 - 2027-01-01: Security headers are set for every route in `next.config.ts`: no framing, `nosniff`, `Referrer-Policy`, camera only for our own pages, and HSTS in production only (in dev, browsers would remember it for localhost and refuse the self-signed certificate). There's no full CSP yet: the scanner needs `'wasm-unsafe-eval'`, so it has to be tested on an iPhone first.
 - 2026-11-22: Devices expire on the server too: `isDeviceExpired()` treats a device unused for `DEVICE_TTL_MS` (from `lastSeenAt`, else `createdAt`) as revoked in `getSession()`, `getDevice()` and `unlockWithPin()`. No schema change; the Phones list shows it as Expired.
 - 2026-11-22: Signed-in pages refresh when the app becomes visible after at least 5 seconds hidden (`RefreshOnVisible` in `app/(app)/layout.tsx`), so a phone that slept, including across midnight, shows today's list and an ended session goes to `/unlock`.
@@ -146,5 +145,13 @@ Current architecture decisions and why they were made. When a decision changes, 
 
 ## Not built yet
 
+Ideas, not promises. Ranok decides what comes next.
+
+- Store settings for name, timezone and default lead days. The timezone drives every pull list and can't be changed after signup.
+- Edit a pull item. Today a wrong date means deleting the item and scanning again. Undo is logged as `EDITED`, so add a separate action first (audit A10).
 - Restore a removed member.
+- A page where associates see their own phones and revoke a lost one.
+- A "No connection" message on the PIN screen, and later offline unlock.
 - A PWA manifest. When added, set `start_url` to `/pulls`.
+- Filter or sort the pull list by aisle, and a printable list.
+- Bluetooth or USB barcode scanners on `/scan` (audit A11).

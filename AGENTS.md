@@ -35,21 +35,24 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - Next.js 16 (App Router, TypeScript, Tailwind) with `cacheComponents` and `partialPrefetching` on. One app, no separate backend.
 - Prisma 7.10.1 (pinned) with the `@prisma/adapter-pg` driver adapter, on Postgres. The generated client is in `app/generated/prisma/` (gitignored).
 - shadcn/ui, style `base-nova`, built on `@base-ui/react`, not Radix. Toasts with `sonner`, forms with `@tanstack/react-form` + `zod`, hashing with `bcryptjs`, QR with `qrcode`, themes with `next-themes`.
-- `.env`: `DATABASE_URL`, and optional `APP_URL` (public origin for join and password reset links; required in production), `OPENFDA_API_KEY`, `USDA_FDC_API_KEY` (product lookups), `RESEND_API_KEY` and `EMAIL_FROM` (account emails; required in production), the Twilio vars and `CRON_SECRET` (daily pull text, see `docs/sms.md`) and `TEST_DATABASE_URL`. See `.env.example`.
+- `.env`: `DATABASE_URL`, and optional `APP_URL` (public origin for join and password reset links; required in production), `OPENFDA_API_KEY`, `USDA_FDC_API_KEY` (product lookups), `RESEND_API_KEY` and `EMAIL_FROM` (account emails; required in production), the Twilio vars and `CRON_SECRET` (daily pull text, see `docs/setup/sms.md`) and `TEST_DATABASE_URL`. See `.env.example`.
 
 ## Docs
 
 - `docs/auth-flow.md`: Ranok's auth design (PIN, password, devices, sessions, manager access, user flows). Read it before touching auth. If the code and the doc disagree, ask.
 - `docs/decisions.md`: current architecture decisions and why.
 - `docs/product-table.md`: the Product / StoreProduct split, the provider chain and caps, and who may write `Product`. Read it before touching products or lookups.
-- `docs/api-keys.md`: how to get and add the optional lookup API keys.
-- `docs/sms.md`: the daily pull text: Twilio setup, the monthly cap and the droplet cron that triggers it.
+- `docs/setup/deployment.md`: Vercel, env vars, migrations and what to check after a deploy.
+- `docs/setup/api-keys.md`: how to get and add the optional lookup API keys.
+- `docs/setup/sms.md`: the daily pull text: Twilio setup, the monthly cap and the droplet cron that triggers it.
+- `docs/sms-consent.md`: how people agree to texts, step by step, and what we record.
+- `docs/audit/`: dated security and bug audits. Each finding has a status; some are still open.
 - `node_modules/next/dist/docs/`: the Next.js guides for this version.
 
 ## Scope
 
 - Core loop (scan, set pull date, today's list) plus auth as described in `docs/auth-flow.md`.
-- The daily pull text (`docs/sms.md`) is the one approved notification. No others until Ranok says so. Account emails (like the verification code) aren't notifications. Stats live only on the manager Overview (`/manage`); no tracking or third-party analytics.
+- The daily pull text (`docs/setup/sms.md`) is the one approved notification. No others until Ranok says so. Account emails (like the verification code) aren't notifications. Stats live only on the manager Overview (`/manage`); no tracking or third-party analytics.
 - The database is live in production with real data. Change `prisma/schema.prisma` only when Ranok asks for it in the task. Keep changes additive (nullable or defaulted columns, new tables); never drop, rename or change a type without an approved plan. Commit the migration SQL with the change, and apply it before deploying the code that needs it.
 
 ## Folder layout
@@ -57,7 +60,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - `app/`: routes only. `(auth)/` holds guest and entry pages (`/register`, `/sign-in`, `/join/[token]`, `/unlock`, `/pending`, `/forgot-password`, `/reset-password/[token]`); `(legal)/` holds `/terms` and `/privacy`; `(app)/` holds signed-in pages (`/pulls`, `/scan`, `/products/[gtin]/suggest`, `/role-setup`, `/manage/*`). `app/api/cron/` holds route handlers called by the cron, guarded by `CRON_SECRET`. The pull list tabs (`/pulls`, `/pulls/previous`, `/pulls/upcoming`) share `(app)/pulls/layout.tsx`. Manager pages with the tab bar are in `(app)/manage/(tabs)/`; `/manage/login` sits outside it. The product list and requests share `(tabs)/products/(list)/layout.tsx`; the edit page `products/[gtin]` sits outside it.
 - `content/`: the Terms and Privacy text, in Markdown. Keep it true when what we collect, store or share changes, and update its date.
 - `actions/`: server actions, one `"use server"` file per feature, named `<feature>.action.ts`. Never inside `app/`.
-- `components/<feature>/` (`auth/`, `pulls/`, `scan/`, `products/`, `manage/`, `legal/`): page sections, guards and skeletons. `components/layout/`: shared app chrome. `components/form/`: form fields shared across features. `components/ui/`: shadcn components.
+- `components/<feature>/` (`auth/`, `pulls/`, `scan/`, `products/`, `manage/`, `legal/`, `landing/`): page sections, guards and skeletons. `components/layout/`: shared app chrome. `components/form/`: form fields shared across features. `components/ui/`: shadcn components.
 - `scripts/`: one-off Node scripts, run with `tsx` under the `react-server` condition (see `package.json`). `tests/<feature>/`: Vitest tests, `*.test.ts`.
 - `lib/`: all database and business logic, as plain functions.
   - `db.ts` (the single Prisma client; don't create another) and `utils.ts` (shadcn `cn`) stay at the root.
@@ -133,7 +136,6 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 - PIN lockout: `failedPinAttempts` keeps counting across locks and resets only on a correct PIN; `failedPinAttempts / 5` picks the step (1, 5, 15 min). The store QR login counts in `RateLimit` (`REJOIN_FAILURES`) instead; don't touch the User lock for its misses.
 - Count a PIN or password try before comparing it (`claimTry()` in `lib/core/rate-limit.ts`, `claimPinTry()` in `lib/auth/lockout.ts`), never after: the hash takes about 250 ms, and parallel guesses would all pass.
 - Password lockout is split: `/sign-in` counts misses per user and IP in `RateLimit` (`SIGN_IN_FAILURES`) and no longer uses the User lock fields; `/manage/login` counts on the Session, and the 5th miss ends the session. Don't touch the User lock fields from `/manage/login`. It also has a per-user rolling cap in `RateLimit` (20 misses in 24 hours) that a new session doesn't reset.
-- Auth-flow calls the session module `lib/auth.ts`; it's `lib/auth/session.ts`.
 
 ### Texts
 

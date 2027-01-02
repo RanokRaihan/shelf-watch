@@ -1,6 +1,6 @@
 # SMS consent
 
-Nobody gets the daily pull text unless they turn it on themselves, next to the consent wording, and prove the number is theirs with a texted code. Setup, cost and the cron are in `docs/sms.md`.
+Nobody gets the daily pull text unless they turn it on themselves, next to the consent wording, and prove the number is theirs with a texted code. Setup, cost and the cron are in `docs/setup/sms.md`.
 
 ## What the user sees
 

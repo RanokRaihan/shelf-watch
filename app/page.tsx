@@ -1,10 +1,11 @@
-import { Check, KeyRound, ScanBarcode, Smartphone, Users } from "lucide-react";
+import { Check, KeyRound, Play, ScanBarcode, Smartphone, Users } from "lucide-react";
 import { Bricolage_Grotesque } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { EntryGate } from "@/components/auth/entry-gate";
 import { EntrySplash } from "@/components/auth/entry-splash";
+import { HowItWorksVideo } from "@/components/landing/how-it-works-video";
 import { BarcodeBars } from "@/components/layout/barcode-bars";
 import { ModeToggle } from "@/components/mode-toggle";
 import { buttonVariants } from "@/components/ui/button";
@@ -264,6 +265,16 @@ function Landing() {
                   Sign in
                 </Link>
               </div>
+              <a
+                href="#how-it-works"
+                className="mt-4 inline-flex min-h-11 items-center gap-2 text-base font-semibold underline-offset-4 hover:underline"
+              >
+                <Play className="size-4 fill-current" aria-hidden="true" />
+                Watch how it works
+                <span className="font-normal text-muted-foreground">
+                  50 sec
+                </span>
+              </a>
             </div>
             <PhoneMock />
           </section>
@@ -272,10 +283,13 @@ function Landing() {
         </main>
       </div>
 
-      <section className="bg-background">
+      <section id="how-it-works" className="scroll-mt-4 bg-background">
         <div className={cn(CONTAINER, "py-16 sm:py-24")}>
           <h2 className={cn("text-5xl sm:text-6xl", DISPLAY)}>How it works</h2>
-          <ol className="mt-10 grid gap-10 md:grid-cols-3 md:gap-8">
+          <div className="mt-10">
+            <HowItWorksVideo />
+          </div>
+          <ol className="mt-14 grid gap-10 md:grid-cols-3 md:gap-8">
             {STEPS.map((step, index) => (
               <li
                 key={step.title}

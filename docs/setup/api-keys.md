@@ -2,13 +2,6 @@
 
 Product lookups work with no keys. These two free keys make them better. How the provider chain works is in `docs/product-table.md`.
 
-## To do
-
-- [ ] Get a USDA FoodData Central key and add `USDA_FDC_API_KEY`
-- [ ] Get an openFDA key and add `OPENFDA_API_KEY`
-- [ ] Add both to production's environment too
-- [ ] Restart the server
-
 ## USDA FoodData Central (`USDA_FDC_API_KEY`)
 
 - What it's for: branded US foods (provider 3 in the chain).

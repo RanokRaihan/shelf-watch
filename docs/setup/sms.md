@@ -2,16 +2,16 @@
 
 A manager picks a send time on `/manage/settings`. Managers and moderators turn on their own text there, after proving their number with a texted code; a manager can only turn other people's off. On days with something still to pull that day, each person who's on gets one text with a greeting, the count, up to 3 item names, how many are overdue and a link to `/pulls`. Overdue items alone don't send a text. The code is in `lib/sms/`; why it's built this way is in `docs/decisions.md` (Texts). How people agree to texts, step by step, is in `docs/sms-consent.md`.
 
-## To do
+## Setup
 
-- [ ] Upgrade the Twilio account from trial (a trial texts only verified numbers and adds a trial note)
-- [ ] Buy a toll-free number and submit its toll-free verification (it can't send until approved)
-- [ ] Create an API key (Console > Account > API keys) and add the env vars below to Vercel
-- [ ] Generate `CRON_SECRET` (`openssl rand -hex 32`) and add it to Vercel
-- [ ] Turn off auto-recharge and add a usage alert in Twilio, as a backstop to the app's cap
-- [ ] Add the crontab line on the droplet
-- [ ] Apply the `pull_texts` and `pull_text_opt_in` migrations before deploying
-- [ ] For the toll-free verification, describe the opt-in as below and link `/privacy` and `/terms`
+Done for production. To set it up again, for example with a new number:
+
+1. Upgrade the Twilio account from trial. A trial texts only verified numbers and adds a trial note.
+2. Turn off auto-recharge and add a usage alert, as a backstop to the app's own cap.
+3. Buy a toll-free number and submit its toll-free verification. It can't send until that's approved. Describe the opt-in as in `docs/sms-consent.md` and link `/privacy` and `/terms`.
+4. Create an API key (Console > Account > API keys) and generate `CRON_SECRET` with `openssl rand -hex 32`.
+5. Add the env vars below to Vercel and redeploy.
+6. Add the crontab line on the droplet (see "The trigger").
 
 ## Env vars
 
@@ -37,10 +37,10 @@ Codes are limited to one a minute, 5 an hour and 10 a day, per person and per nu
 Vercel runs code only when a request comes in, so something has to call the app every 15 minutes. The droplet's built-in cron does it; nothing is installed or deployed there.
 
 1. SSH into the droplet and run `crontab -e`.
-2. Add this line, with the real secret and domain, and save:
+2. Add this line with the real secret, and save. Use `https://shelfwatch.app`, without `www`: other addresses redirect there, and this `curl` doesn't follow redirects or report them, so it would silently send nothing:
 
 ```
-*/15 * * * * curl -fsS -m 60 -H "Authorization: Bearer YOUR_CRON_SECRET" https://YOUR_APP_URL/api/cron/pull-texts > /dev/null
+*/15 * * * * curl -fsS -m 60 -H "Authorization: Bearer YOUR_CRON_SECRET" https://shelfwatch.app/api/cron/pull-texts > /dev/null
 ```
 
 Each call checks every store whose send time has come and texts whoever hasn't been texted that day. A text that's more than 3 hours late (cron or droplet down) is skipped for the day. Running it twice can't send twice. To stop all texts, delete the line. To test by hand, run the `curl` without `> /dev/null`: it prints counts like `{"stores":1,"sent":2,...}`.

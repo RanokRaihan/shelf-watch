@@ -85,7 +85,7 @@ The database row is the truth. When a manager removes a person or a lost phone, 
 
 ## 3. How every request is checked
 
-There is one helper (in `lib/auth.ts`) that every protected page and every server action uses. Roughly:
+There is one helper (in `lib/auth/session.ts`) that every protected page and every server action uses. Roughly:
 
 1. Read the `sw_session` cookie and hash it.
 2. Find the Session row, including its user and device.
@@ -281,5 +281,5 @@ Every try is counted before the PIN or password is compared, so guesses sent at 
 
 - **iOS home screen and cookies.** On iPhone, an app added to the home screen may not share cookies with Safari. A colleague who joins in Safari through the QR and then adds the app to the home screen may open it with no device token. Test this on a real iPhone. The member can scan the QR again and use "Log in" (4.7), which revokes the Safari device.
 - **Offline.** PIN checks need a network connection. For version 1, show a clear "No connection" message. Offline unlock is a later feature.
-- **Phone number.** Required on every user and unique. Stored as E.164 (for example `+12155551234`). Used for the daily morning text to the manager.
+- **Phone number.** Required on every user and unique. Stored as E.164 (for example `+12155551234`). Used for the daily pull text to managers and moderators who turned it on.
 - **Username** is unique across the whole app, not per store.
