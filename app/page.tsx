@@ -214,182 +214,180 @@ function Landing() {
         "flex flex-1 flex-col overflow-x-clip bg-background text-foreground",
       )}
     >
-      <div>
-        <header
-          className={cn(CONTAINER, "flex items-center justify-between py-4")}
-        >
-          <Wordmark />
-          <div className="flex items-center gap-2 sm:gap-4">
-            <ModeToggle />
-            <Link
-              href="/sign-in"
-              className={cn(
-                buttonVariants({ variant: "ghost" }),
-                "hidden h-12 px-3 text-base font-bold sm:inline-flex",
-              )}
-            >
-              Sign in
-            </Link>
-          </div>
-        </header>
-
-        <main>
-          <section
+      <header
+        className={cn(CONTAINER, "flex items-center justify-between py-4")}
+      >
+        <Wordmark />
+        <div className="flex items-center gap-2 sm:gap-4">
+          <ModeToggle />
+          <Link
+            href="/sign-in"
             className={cn(
-              CONTAINER,
-              "grid items-center gap-14 pt-10 pb-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10 lg:pt-14 lg:pb-20",
+              buttonVariants({ variant: "ghost" }),
+              "hidden h-12 px-3 text-base font-bold sm:inline-flex",
             )}
           >
-            <div>
-              <h1 className={cn("text-[clamp(3.5rem,13vw,7.75rem)]", DISPLAY)}>
-                Know what to pull today.
-              </h1>
-              <p className="mt-7 max-w-xl text-lg text-muted-foreground sm:text-xl">
-                Scan a barcode, set a pull date, and your whole team sees what
-                comes off the shelf today.
-              </p>
-              <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-                <Link
-                  href="/register"
-                  className={cn(buttonVariants({ size: "lg" }), CTA_SIZE)}
-                >
-                  Create your store
-                </Link>
-                <Link
-                  href="/sign-in"
-                  className={cn(
-                    buttonVariants({ size: "lg", variant: "outline" }),
-                    CTA_SIZE,
-                  )}
-                >
-                  Sign in
-                </Link>
-              </div>
-              <a
-                href="#how-it-works"
-                className="mt-4 inline-flex min-h-11 items-center gap-2 text-base font-semibold underline-offset-4 hover:underline"
-              >
-                <Play className="size-4 fill-current" aria-hidden="true" />
-                Watch how it works
-                <span className="font-normal text-muted-foreground">
-                  50 sec
-                </span>
-              </a>
-            </div>
-            <PhoneMock />
-          </section>
-
-          <Barcode />
-        </main>
-      </div>
-
-      <section id="how-it-works" className="scroll-mt-4 bg-background">
-        <div className={cn(CONTAINER, "py-16 sm:py-24")}>
-          <h2 className={cn("text-5xl sm:text-6xl", DISPLAY)}>How it works</h2>
-          <div className="mt-10">
-            <HowItWorksVideo />
-          </div>
-          <ol className="mt-14 grid gap-10 md:grid-cols-3 md:gap-8">
-            {STEPS.map((step, index) => (
-              <li
-                key={step.title}
-                className="flex items-start gap-5 md:flex-col md:gap-3"
-              >
-                <span
-                  className={cn(
-                    "w-14 shrink-0 text-7xl sm:w-16 sm:text-8xl text-primary md:w-auto dark:text-sidebar-primary",
-                    DISPLAY,
-                  )}
-                  aria-hidden="true"
-                >
-                  {index + 1}
-                </span>
-                <div>
-                  <h3 className={cn("text-3xl", DISPLAY)}>{step.title}</h3>
-                  <p className="mt-2 max-w-xs text-lg text-muted-foreground">
-                    {step.text}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
+            Sign in
+          </Link>
         </div>
-      </section>
+      </header>
 
-      <div className={CONTAINER}>
-        <Separator />
-      </div>
-
-      <section>
-        <div className={cn(CONTAINER, "py-16 sm:py-24")}>
-          <h2 className={cn("max-w-3xl text-5xl sm:text-6xl", DISPLAY)}>
-            Made for the store floor
-          </h2>
-          <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-6">
-            {TILES.map(({ title, text, Icon, className, titleSize }) => (
-              <Card
-                key={title}
-                className={cn(
-                  "[--card-spacing:--spacing(7)] sm:[--card-spacing:--spacing(8)]",
-                  className,
-                )}
-              >
-                <CardContent>
-                  <Icon
-                    className="size-9 text-primary dark:text-sidebar-primary"
-                    aria-hidden="true"
-                  />
-                  <CardTitle className={cn("mt-10", titleSize, DISPLAY)}>
-                    {title}
-                  </CardTitle>
-                  <CardDescription className="mt-3 max-w-md text-lg">
-                    {text}
-                  </CardDescription>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-primary text-primary-foreground">
-        <div
+      <main>
+        <section
           className={cn(
             CONTAINER,
-            "flex flex-col gap-8 py-16 sm:py-20 lg:flex-row lg:items-center lg:justify-between",
+            "grid items-center gap-14 pt-10 pb-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-10 lg:pt-14 lg:pb-20",
           )}
         >
-          <h2
+          <div>
+            <h1 className={cn("text-[clamp(3.5rem,13vw,7.75rem)]", DISPLAY)}>
+              Know what to pull today.
+            </h1>
+            <p className="mt-7 max-w-xl text-lg text-muted-foreground sm:text-xl">
+              Scan a barcode, set a pull date, and your whole team sees what
+              comes off the shelf today.
+            </p>
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+              <Link
+                href="/register"
+                className={cn(buttonVariants({ size: "lg" }), CTA_SIZE)}
+              >
+                Create your store
+              </Link>
+              <Link
+                href="/sign-in"
+                className={cn(
+                  buttonVariants({ size: "lg", variant: "outline" }),
+                  CTA_SIZE,
+                )}
+              >
+                Sign in
+              </Link>
+            </div>
+            <a
+              href="#how-it-works"
+              className="mt-4 inline-flex min-h-11 items-center gap-2 text-base font-semibold underline-offset-4 hover:underline"
+            >
+              <Play className="size-4 fill-current" aria-hidden="true" />
+              Watch how it works
+              <span className="font-normal text-muted-foreground">
+                50 sec
+              </span>
+            </a>
+          </div>
+          <PhoneMock />
+        </section>
+
+        <Barcode />
+
+        <section id="how-it-works" className="scroll-mt-4 bg-background">
+          <div className={cn(CONTAINER, "py-16 sm:py-24")}>
+            <h2 className={cn("text-5xl sm:text-6xl", DISPLAY)}>How it works</h2>
+            <div className="mt-10">
+              <HowItWorksVideo />
+            </div>
+            <ol className="mt-14 grid gap-10 md:grid-cols-3 md:gap-8">
+              {STEPS.map((step, index) => (
+                <li
+                  key={step.title}
+                  className="flex items-start gap-5 md:flex-col md:gap-3"
+                >
+                  <span
+                    className={cn(
+                      "w-14 shrink-0 text-7xl sm:w-16 sm:text-8xl text-primary md:w-auto dark:text-sidebar-primary",
+                      DISPLAY,
+                    )}
+                    aria-hidden="true"
+                  >
+                    {index + 1}
+                  </span>
+                  <div>
+                    <h3 className={cn("text-3xl", DISPLAY)}>{step.title}</h3>
+                    <p className="mt-2 max-w-xs text-lg text-muted-foreground">
+                      {step.text}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <div className={CONTAINER}>
+          <Separator />
+        </div>
+
+        <section>
+          <div className={cn(CONTAINER, "py-16 sm:py-24")}>
+            <h2 className={cn("max-w-3xl text-5xl sm:text-6xl", DISPLAY)}>
+              Made for the store floor
+            </h2>
+            <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-6">
+              {TILES.map(({ title, text, Icon, className, titleSize }) => (
+                <Card
+                  key={title}
+                  className={cn(
+                    "[--card-spacing:--spacing(7)] sm:[--card-spacing:--spacing(8)]",
+                    className,
+                  )}
+                >
+                  <CardContent>
+                    <Icon
+                      className="size-9 text-primary dark:text-sidebar-primary"
+                      aria-hidden="true"
+                    />
+                    <CardTitle className={cn("mt-10", titleSize, DISPLAY)}>
+                      {title}
+                    </CardTitle>
+                    <CardDescription className="mt-3 max-w-md text-lg">
+                      {text}
+                    </CardDescription>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-primary text-primary-foreground">
+          <div
             className={cn(
-              "max-w-2xl text-5xl text-balance sm:text-6xl lg:text-7xl",
-              DISPLAY,
+              CONTAINER,
+              "flex flex-col gap-8 py-16 sm:py-20 lg:flex-row lg:items-center lg:justify-between",
             )}
           >
-            Set up your store&apos;s list.
-          </h2>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Link
-              href="/register"
+            <h2
               className={cn(
-                buttonVariants({ size: "lg", variant: "secondary" }),
-                CTA_SIZE,
+                "max-w-2xl text-5xl text-balance sm:text-6xl lg:text-7xl",
+                DISPLAY,
               )}
             >
-              Create your store
-            </Link>
-            <Link
-              href="/sign-in"
-              className={cn(
-                buttonVariants({ size: "lg", variant: "ghost" }),
-                CTA_SIZE,
-                "ring-2 ring-primary-foreground/60 ring-inset hover:bg-primary-foreground/10 hover:text-primary-foreground dark:hover:bg-primary-foreground/10",
-              )}
-            >
-              Sign in
-            </Link>
+              Set up your store&apos;s list.
+            </h2>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Link
+                href="/register"
+                className={cn(
+                  buttonVariants({ size: "lg", variant: "secondary" }),
+                  CTA_SIZE,
+                )}
+              >
+                Create your store
+              </Link>
+              <Link
+                href="/sign-in"
+                className={cn(
+                  buttonVariants({ size: "lg", variant: "ghost" }),
+                  CTA_SIZE,
+                  "ring-2 ring-primary-foreground/60 ring-inset hover:bg-primary-foreground/10 hover:text-primary-foreground dark:hover:bg-primary-foreground/10",
+                )}
+              >
+                Sign in
+              </Link>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
       <SiteFooter />
     </div>
