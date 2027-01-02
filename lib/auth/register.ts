@@ -1,6 +1,7 @@
 import "server-only";
 
 import { MANAGER_TTL_MS, SESSION_TTL_MS } from "@/lib/auth/auth-config";
+import { logError } from "@/lib/core/log";
 import { db } from "@/lib/db";
 import { sendVerificationCode } from "@/lib/auth/email-verification";
 import { hashSecret } from "@/lib/auth/passwords";
@@ -95,7 +96,7 @@ export async function registerManager(
   await setAuthCookies({ deviceToken, sessionToken });
   // The account exists either way; the manage card can send another code.
   await sendVerificationCode(manager.id).catch((error) =>
-    console.error("[register] verification email failed", error),
+    logError("[register] verification email failed", error),
   );
   return { name: manager.name, storeName: manager.storeName };
 }

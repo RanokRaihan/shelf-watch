@@ -44,6 +44,9 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", images: [shareImage] },
 };
 
+// Backstop for pages and their actions; the database and API limits are far below it.
+export const maxDuration = 60;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html

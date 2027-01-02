@@ -3,12 +3,20 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+import { isPooledNeonUrl } from "./lib/core/db-url";
+
+const url = process.env.DIRECT_URL ?? process.env.DATABASE_URL!;
+
+if (process.argv.includes("migrate") && isPooledNeonUrl(url)) {
+  console.warn("This is Neon's pooled URL. Set DIRECT_URL to the direct one (no -pooler) for migrations.");
+}
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env.DIRECT_URL ?? process.env.DATABASE_URL!,
+    url,
   },
 });

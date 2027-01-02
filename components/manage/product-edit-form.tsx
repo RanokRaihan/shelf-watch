@@ -14,6 +14,7 @@ import {
   storeProductFieldsSchema,
   type StoreProductFieldsValues,
 } from "@/lib/validations/product-edit.validation";
+import { callAction } from "@/lib/core/call-action";
 import { LOCATION_PART_MAX, PRODUCT_NAME_MAX } from "@/lib/validations/scan.validation";
 
 type ProductEditFormProps = {
@@ -37,7 +38,7 @@ export function ProductEditForm({
     validators: {
       onSubmit: storeProductFieldsSchema,
       onSubmitAsync: async ({ value }) => {
-        const result = await updateStoreProductAction({ ...value, gtin, requestId });
+        const result = await callAction(updateStoreProductAction({ ...value, gtin, requestId }));
         // No result: manager access ran out and the action redirected.
         if (!result) return undefined;
         if (!result.ok) return toFormErrors(result);

@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { toFormErrors, type ActionFailure } from "@/lib/core/action-result";
+import { callAction } from "@/lib/core/call-action";
 import { formatPhone } from "@/lib/format/phone";
 import { PULL_TEXT_CONSENT } from "@/lib/sms/pull-text-consent";
 import {
@@ -49,7 +50,7 @@ function CodeForm({ onError }: { onError: OnError }) {
       onSubmit: confirmPhoneCodeSchema,
       onSubmitAsync: async ({ value }) => {
         onError(null);
-        const result = await confirmPhoneCodeAction(value);
+        const result = await callAction(confirmPhoneCodeAction(value));
         // No result: manager access ran out and the action redirected.
         if (!result) return undefined;
         if (!result.ok) return onFailure(result);
@@ -111,7 +112,7 @@ function PhoneForm({
       onSubmit: changePhoneSchema,
       onSubmitAsync: async ({ value }) => {
         onError(null);
-        const result = await changePhoneAction(value);
+        const result = await callAction(changePhoneAction(value));
         if (!result) return undefined;
         if (!result.ok) return onFailure(result);
         toast.success(result.message);

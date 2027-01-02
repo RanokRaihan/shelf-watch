@@ -14,6 +14,7 @@ import {
   rejoinSchema,
   type RejoinValues,
 } from "@/lib/validations/join.validation";
+import { callAction } from "@/lib/core/call-action";
 import { PIN_LENGTH } from "@/lib/validations/register.validation";
 
 // Existing member on a phone with no device token (docs/auth-flow.md 4.7).
@@ -27,7 +28,7 @@ export function RejoinForm({ token }: { token: string }) {
     validators: {
       onSubmit: rejoinSchema,
       onSubmitAsync: async ({ value, formApi }) => {
-        const result = await rejoinAction(value);
+        const result = await callAction(rejoinAction(value));
         if (result.ok) {
           toast.success("You're in. Your other phones were logged out.");
           router.replace("/pulls");

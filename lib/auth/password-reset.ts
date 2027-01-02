@@ -9,6 +9,7 @@ import { hashToken, newToken } from "@/lib/auth/tokens";
 import { emailLinkOrigin } from "@/lib/core/app-url";
 import { getClientIp } from "@/lib/core/client-ip";
 import { AppError } from "@/lib/core/errors";
+import { logError } from "@/lib/core/log";
 import { assertRateLimit, hitRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
 import { db } from "@/lib/db";
 import { passwordChangedEmail, passwordResetEmail } from "@/lib/email/password-reset-email";
@@ -78,7 +79,7 @@ export async function requestPasswordReset(identifier: string): Promise<void> {
       if (!(await hitRateLimit(userLimitKey(user.id), RATE_LIMITS.passwordResetUser))) return;
       await sendResetLink({ id: user.id, email: user.email }, origin);
     } catch (error) {
-      console.error("[password-reset] request failed", error);
+      logError("[password-reset] request failed", error);
     }
   });
 }
@@ -99,7 +100,7 @@ export async function requestOwnPasswordReset(): Promise<void> {
   try {
     await sendResetLink({ id: user.id, email: user.email }, origin);
   } catch (error) {
-    console.error("[password-reset] send failed", error);
+    logError("[password-reset] send failed", error);
     throw new AppError("INTERNAL", "Couldn't send the email. Try again in a few minutes.");
   }
 }
@@ -163,7 +164,7 @@ export async function resetPassword(token: string, password: string): Promise<vo
         ...passwordChangedEmail({ resetUrl: `${origin}/forgot-password` }),
       });
     } catch (error) {
-      console.error("[password-reset] password changed email failed", error);
+      logError("[password-reset] password changed email failed", error);
     }
   });
 }

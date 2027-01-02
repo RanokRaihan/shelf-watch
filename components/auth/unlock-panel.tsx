@@ -21,6 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { callAction } from "@/lib/core/call-action";
 import { initials } from "@/lib/format/initials";
 
 type UnlockPanelProps = {
@@ -43,9 +44,9 @@ export function UnlockPanel({ name, storeName, isManager, resetCode }: UnlockPan
   const view = mode === "code" && !resetCode ? "pin" : mode;
 
   async function onReset(values: NewPinFormValues) {
-    const result = isManager
-      ? await resetPinWithPasswordAction(values)
-      : await requestPinResetAction(values);
+    const result = await callAction(
+      isManager ? resetPinWithPasswordAction(values) : requestPinResetAction(values),
+    );
     // No result: the PIN was saved and the action redirected to /pulls.
     if (!result) return undefined;
     if (result.ok) {

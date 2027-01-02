@@ -9,6 +9,7 @@ import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 import { FieldError, FieldGroup } from "@/components/ui/field";
 import { toFormErrors } from "@/lib/core/action-result";
+import { callAction } from "@/lib/core/call-action";
 import { roleSetupSchema } from "@/lib/validations/role-setup.validation";
 
 export function RoleSetupForm() {
@@ -18,7 +19,7 @@ export function RoleSetupForm() {
     validators: {
       onSubmit: roleSetupSchema,
       onSubmitAsync: async ({ value }) => {
-        const result = await finishRoleSetupAction(value);
+        const result = await callAction(finishRoleSetupAction(value));
         // No result: the session ended and the action redirected.
         if (!result) return undefined;
         if (result.ok) {

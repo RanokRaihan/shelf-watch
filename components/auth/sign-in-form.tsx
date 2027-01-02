@@ -14,6 +14,7 @@ import {
   signInSchema,
   type SignInValues,
 } from "@/lib/validations/sign-in.validation";
+import { callAction } from "@/lib/core/call-action";
 
 // Password sign-in (docs/auth-flow.md 4.12). On success the action redirects to /pulls.
 export function SignInForm() {
@@ -26,7 +27,7 @@ export function SignInForm() {
     validators: {
       onSubmit: signInSchema,
       onSubmitAsync: async ({ value, formApi }) => {
-        const result = await signInAction(value);
+        const result = await callAction(signInAction(value));
         if (result.ok) return undefined;
         // This browser got a session or device meanwhile: let the page guard redirect.
         if (result.error.code === "FORBIDDEN") {
@@ -34,7 +35,10 @@ export function SignInForm() {
           router.refresh();
           return undefined;
         }
-        formApi.setFieldValue("password", "", { dontValidate: true });
+        // A server problem isn't a wrong password: keep it, so a retry is one tap.
+        if (result.error.code !== "INTERNAL") {
+          formApi.setFieldValue("password", "", { dontValidate: true });
+        }
         return toFormErrors(result);
       },
     },

@@ -6,6 +6,7 @@ import { sendVerificationCode } from "@/lib/auth/email-verification";
 import { hashSecret } from "@/lib/auth/passwords";
 import { requireSession } from "@/lib/auth/session";
 import { AppError } from "@/lib/core/errors";
+import { logError } from "@/lib/core/log";
 import { db } from "@/lib/db";
 import { lockMember } from "@/lib/store/members";
 import { applyRole } from "@/lib/store/roles";
@@ -55,7 +56,7 @@ export async function finishRoleSetup({
 
   // The role is saved either way; the manage card can send another code.
   await sendVerificationCode(user.id).catch((error) =>
-    console.error("[role-setup] verification email failed", error),
+    logError("[role-setup] verification email failed", error),
   );
   return { role };
 }

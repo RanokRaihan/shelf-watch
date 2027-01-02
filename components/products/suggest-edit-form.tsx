@@ -14,6 +14,7 @@ import {
   editRequestFieldsSchema,
   type EditRequestFieldsValues,
 } from "@/lib/validations/product-edit.validation";
+import { callAction } from "@/lib/core/call-action";
 import { PRODUCT_NAME_MAX } from "@/lib/validations/scan.validation";
 
 export function SuggestEditForm({ gtin, currentName }: { gtin: string; currentName: string }) {
@@ -25,7 +26,7 @@ export function SuggestEditForm({ gtin, currentName }: { gtin: string; currentNa
     validators: {
       onSubmit: editRequestFieldsSchema,
       onSubmitAsync: async ({ value }) => {
-        const result = await requestProductEditAction({ ...value, gtin });
+        const result = await callAction(requestProductEditAction({ ...value, gtin }));
         if (!result.ok) return toFormErrors(result);
         toast.success(result.message);
         router.replace("/scan");

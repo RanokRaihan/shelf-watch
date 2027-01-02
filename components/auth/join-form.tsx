@@ -15,6 +15,7 @@ import {
   joinSchema,
   type JoinValues,
 } from "@/lib/validations/join.validation";
+import { callAction } from "@/lib/core/call-action";
 import { PIN_LENGTH } from "@/lib/validations/register.validation";
 
 // Shared props for the PIN fields: masked, digits keypad on iOS and Android.
@@ -50,7 +51,7 @@ export function JoinForm({ token }: { token: string }) {
     validators: {
       onSubmit: joinSchema,
       onSubmitAsync: async ({ value }) => {
-        const result = await joinAction(value);
+        const result = await callAction(joinAction(value));
         if (result.ok) {
           router.replace("/pending");
           return undefined;

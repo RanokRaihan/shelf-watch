@@ -1,15 +1,17 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/app/generated/prisma/client";
+import { createDbPool, DB_TIMEOUT_MS } from "@/lib/core/db-pool";
 
-// Single shared Prisma client. Reused across hot reloads in dev so we
-// don't open a new connection pool on every file change.
+// Single shared Prisma client and pool. On `globalThis`, because hot reloads and
+// production bundles can both load this file more than once.
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 function createClient() {
-  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-  return new PrismaClient({ adapter });
+  const pool = createDbPool({ connectionString: process.env.DATABASE_URL });
+  return new PrismaClient({
+    adapter: new PrismaPg(pool),
+    transactionOptions: { maxWait: DB_TIMEOUT_MS },
+  });
 }
 
-export const db = globalForPrisma.prisma ?? createClient();
-
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
+export const db = (globalForPrisma.prisma ??= createClient());

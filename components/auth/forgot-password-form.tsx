@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field";
 import { toFormErrors } from "@/lib/core/action-result";
+import { callAction } from "@/lib/core/call-action";
 import { forgotPasswordSchema } from "@/lib/validations/password-reset.validation";
 
 // Shows the same answer whether or not the account exists (docs/auth-flow.md 4.8).
@@ -19,7 +20,7 @@ export function ForgotPasswordForm() {
     validators: {
       onSubmit: forgotPasswordSchema,
       onSubmitAsync: async ({ value }) => {
-        const result = await requestPasswordResetAction(value);
+        const result = await callAction(requestPasswordResetAction(value));
         if (!result.ok) return toFormErrors(result);
         setIsSent(true);
         return undefined;

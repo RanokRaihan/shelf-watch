@@ -14,6 +14,7 @@ import { SCREEN_BUTTON_CLASS, ScanScreen } from "@/components/scan/scan-screen";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { toFormErrors } from "@/lib/core/action-result";
+import { callAction } from "@/lib/core/call-action";
 import type { StoreProductDetails } from "@/lib/products/products";
 import {
   earliestPullDay,
@@ -75,7 +76,7 @@ export function DateEntryForm({
     validators: {
       onSubmit: schema,
       onSubmitAsync: async ({ value }) => {
-        const result = await createPullItemAction({ ...value, gtin: product.gtin });
+        const result = await callAction(createPullItemAction({ ...value, gtin: product.gtin }));
         if (!result.ok) return toFormErrors(result);
         onSaved({ productName: result.data.productName, pullDate: value.pullDate });
         return undefined;

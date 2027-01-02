@@ -34,7 +34,7 @@ The full permission table is in [docs/auth-flow.md](docs/auth-flow.md).
 
 ## Getting started
 
-You need Node.js 20.19+, 22.12+ or 24+, and a PostgreSQL database.
+You need Node.js 22.12+ or 24+, and a PostgreSQL database.
 
 ```bash
 git clone https://github.com/RanokRaihan/shelf-watch.git

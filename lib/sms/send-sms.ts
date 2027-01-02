@@ -1,5 +1,6 @@
 import "server-only";
 
+import { logSlow } from "@/lib/core/log";
 import { segmentCount } from "@/lib/sms/pull-text-message";
 
 const SEND_TIMEOUT_MS = 8_000;
@@ -11,6 +12,13 @@ export type SmsResult =
   | { status: "OPTED_OUT"; error: string };
 
 type TwilioReply = { sid?: string; num_segments?: string; code?: number; message?: string };
+
+function asTimeout(error: unknown): never {
+  if (error instanceof Error && error.name === "TimeoutError") {
+    throw new Error(`Twilio didn't answer within ${SEND_TIMEOUT_MS} ms`);
+  }
+  throw error;
+}
 
 /** Sends one text through Twilio and throws if it wasn't accepted. In dev without keys it prints it instead. */
 export async function sendSms(to: string, body: string): Promise<SmsResult> {
@@ -32,6 +40,8 @@ export async function sendSms(to: string, body: string): Promise<SmsResult> {
   if (service) form.set("MessagingServiceSid", service);
   else form.set("From", from!);
 
+  const signal = AbortSignal.timeout(SEND_TIMEOUT_MS);
+  const startedAt = performance.now();
   const response = await fetch(
     `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages.json`,
     {
@@ -41,10 +51,14 @@ export async function sendSms(to: string, body: string): Promise<SmsResult> {
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: form,
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+      signal,
     },
-  );
-  const reply = (await response.json().catch(() => ({}))) as TwilioReply;
+  ).catch(asTimeout);
+  const reply = (await response.json().catch((error: unknown) => {
+    if (signal.aborted) return asTimeout(error);
+    return {};
+  })) as TwilioReply;
+  logSlow("[sms] Twilio", performance.now() - startedAt);
 
   if (!response.ok || !reply.sid) {
     const error = `Twilio ${response.status}${reply.code ? ` (${reply.code})` : ""}: ${reply.message ?? "no message"}`;

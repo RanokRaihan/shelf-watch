@@ -28,7 +28,7 @@ export function ErrorState({ error, retry }: ErrorStateProps) {
       <CardHeader>
         <CardTitle className="text-xl">Something went wrong</CardTitle>
         <CardDescription className="text-base">
-          We couldn&rsquo;t load this page. Check your connection and try again.
+          This page didn&rsquo;t load in time. Try again in a moment.
         </CardDescription>
       </CardHeader>
       <CardContent>

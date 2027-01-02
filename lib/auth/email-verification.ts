@@ -9,6 +9,7 @@ import {
 } from "@/lib/auth/auth-config";
 import { hashSecret, verifySecret } from "@/lib/auth/passwords";
 import { AppError } from "@/lib/core/errors";
+import { logError } from "@/lib/core/log";
 import { assertRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email/send-email";
@@ -78,7 +79,7 @@ async function issueCode(userId: string, email: string): Promise<boolean> {
     await sendEmail({ to: email, ...verificationEmail({ code, minutes }) });
     return true;
   } catch (error) {
-    console.error("[email-verification] send failed", error);
+    logError("[email-verification] send failed", error);
     // Matched on the hash, so a newer code from a parallel request stays.
     await db.emailVerification.deleteMany({ where: { userId, codeHash } });
     return false;
