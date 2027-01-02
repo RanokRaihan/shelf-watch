@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { ProductSource } from "@/app/generated/prisma/client";
+import { logError } from "@/lib/core/log";
 import { hitRateLimit } from "@/lib/core/rate-limit";
 import { isAllowedImageUrl } from "@/lib/products/image-hosts";
 import {
@@ -89,7 +90,7 @@ export async function lookUpExternalProduct(
       }
     } catch (error) {
       failures.push({ source: provider.source, reason: "error" });
-      console.error(`[lookup] ${provider.source} failed`, error);
+      logError(`[lookup] ${provider.source} failed`, error);
     }
   }
 

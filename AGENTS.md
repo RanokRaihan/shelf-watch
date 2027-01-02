@@ -64,7 +64,7 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - `scripts/`: one-off Node scripts, run with `tsx` under the `react-server` condition (see `package.json`). `tests/<feature>/`: Vitest tests, `*.test.ts`.
 - `lib/`: all database and business logic, as plain functions.
   - `db.ts` (the single Prisma client; don't create another) and `utils.ts` (shadcn `cn`) stay at the root.
-  - `core/`: action plumbing and app-wide server helpers (`action-result`, `safe-action`, `errors`, `app-url`).
+  - `core/`: action plumbing and app-wide server helpers (`action-result`, `safe-action`, `errors`, `app-url`, `db-pool`, `log`).
   - `auth/`: auth, sessions, devices and secrets. `store/`: store management (members, invites, QR). `format/`: pure display and text helpers, safe on client and server. `barcode/`: GTIN parsing (pure). `products/`: products, re-lookup, and the third-party provider chain (`lookup/`, limits in `lookup-config.ts`). `pulls/`: pull items and date math (`pull-dates.ts` is pure). `overview/`: manager Overview stats. `email/`: sending email (Resend). `sms/`: the daily pull text (Twilio, the monthly cap, send times). `validations/`: Zod schemas, named `<feature>.validation.ts`.
   - A new feature gets its own folder (for example `lib/pulls/pull-items.ts`).
   - Import with the full path (`@/lib/auth/session`). No barrel `index.ts` files.
@@ -78,6 +78,8 @@ Barcode-scan tool for retail teams to track product pull dates. This file holds 
 - `components/ui/` has only `button`, `input`, `label`, `card`, `separator`, `field`, `select`, `sonner`, `dropdown-menu`, `alert-dialog`, `dialog`, `popover`, `calendar`, `collapsible`, `checkbox`, `toggle`, `toggle-group`, `switch`. Add more only when asked.
 - `button` and `input` keep shadcn's stock sizes (button `h-8`, `sm` `h-7`, `lg` `h-9`; input `h-8`). Set phone-first touch sizes where they're used with `className` (`h-12 text-base`).
 - Don't change theme colors or radius in `app/globals.css`; Ranok sets those.
+- In `lib/`, log errors with `logError()` (`lib/core/log.ts`), never `console.error(error)`: raw errors can hold phone numbers, emails and codes.
+- In forms, call server actions through `callAction()` (`lib/core/call-action.ts`). TanStack Form hides a thrown error, so a dropped connection would show nothing.
 - Comments: only when the code isn't clear on its own, one short line. No multi-line or block comments.
 - Every server action is built with `createAction` (`lib/core/safe-action.ts`) and returns an `ActionResult`. `lib/` functions throw `AppError` for expected errors.
 - Usernames and emails are stored lowercase. Reuse `usernameSchema` and `phoneSchema` (US only, normalized to E.164) wherever a username or phone is entered, and lowercase emails before lookup.
@@ -113,7 +115,8 @@ Every page calls its own guard from `lib/auth/session.ts` in a `Suspense` child 
 
 ### Prisma
 
-- `lib/db.ts` caches the client on `globalThis` in dev. Restart the dev server after a schema change.
+- `lib/db.ts` caches the client on `globalThis`. Restart the dev server after a schema change.
+- `pg` has no time limits by default. The only pool is `createDbPool()` (`lib/core/db-pool.ts`), which adds them; never create another. Inside `$transaction`, use only `tx` and never call an outside API.
 - With the pg adapter, a P2002 reports only the index name (`meta.driverAdapterError.cause.constraint.index`, like `User_username_key`). `lib/core/errors.ts` parses it into a field. Postgres reports one violation at a time.
 - `$queryRaw` throws on a `void` result (like `pg_advisory_xact_lock`). Use `$executeRaw` for those.
 - `prisma migrate dev` refuses to run non-interactively. When a migration is approved, generate the SQL with `prisma migrate diff` and apply it with `prisma migrate deploy`.

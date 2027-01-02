@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { APP_CONTAINER } from "@/components/layout/app-main";
+import { SectionErrorBoundary } from "@/components/layout/section-error";
 import { LockButton } from "@/components/manage/lock-button";
 import { ManageTabs } from "@/components/manage/manage-tabs";
 import { countPendingEditRequests } from "@/lib/products/edit-requests";
@@ -34,13 +35,15 @@ export function ManageNav() {
     <div className="border-b print:hidden">
       <nav aria-label="Manager" className={cn(APP_CONTAINER, "flex min-h-12 items-center gap-2 sm:gap-4")}>
         {/* Reads cookies, and usePathname suspends under a dynamic segment (cacheComponents). */}
-        <Suspense
-          fallback={
-            <div aria-hidden="true" className="h-6 w-64 animate-pulse rounded-md bg-muted" />
-          }
-        >
-          <ManageNavContent />
-        </Suspense>
+        <SectionErrorBoundary label="The manager tabs">
+          <Suspense
+            fallback={
+              <div aria-hidden="true" className="h-6 w-64 animate-pulse rounded-md bg-muted" />
+            }
+          >
+            <ManageNavContent />
+          </Suspense>
+        </SectionErrorBoundary>
       </nav>
     </div>
   );

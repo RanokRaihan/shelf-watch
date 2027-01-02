@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { APP_CONTAINER } from "@/components/layout/app-main";
+import { SectionErrorBoundary } from "@/components/layout/section-error";
 import { UserMenu, UserMenuSkeleton } from "@/components/layout/user-menu";
 import { ModeToggle } from "@/components/mode-toggle";
 import { cn } from "@/lib/utils";
@@ -20,9 +21,11 @@ export function AppNav() {
         </Link>
         <div className="flex items-center gap-2">
           <ModeToggle />
-          <Suspense fallback={<UserMenuSkeleton />}>
-            <UserMenu />
-          </Suspense>
+          <SectionErrorBoundary label="Your account menu">
+            <Suspense fallback={<UserMenuSkeleton />}>
+              <UserMenu />
+            </Suspense>
+          </SectionErrorBoundary>
         </div>
       </nav>
     </header>

@@ -6,7 +6,8 @@ Current architecture decisions and why they were made. When a decision changes, 
 
 - 2026-11-02: One Next.js app (App Router, TypeScript, Tailwind). No separate backend.
 - 2026-11-02: Prisma is pinned to 7.10.1 (CLI and client). The npm `latest` tag for the `prisma` CLI pointed at 8.0.0-rc, which didn't match `@prisma/client`.
-- 2026-11-02: Prisma 7 needs a driver adapter, so `lib/db.ts` uses `@prisma/adapter-pg` + `pg`. The client is cached on `globalThis` in dev to survive hot reloads.
+- 2027-01-01: Prisma 7 needs a driver adapter, so `lib/db.ts` uses `@prisma/adapter-pg` + `pg`. There is one client and one pool per app instance, kept on `globalThis` in every environment, since hot reloads and production bundles can load the file more than once.
+- 2027-01-01: The pool (`lib/core/db-pool.ts`) limits getting a connection and running a query to 10 seconds each. `pg` has no limits by default, so one dead connection used to hang a request until Vercel's 300-second timeout. `attachDatabasePool` closes idle connections before Vercel pauses an instance. A connection whose query timed out is destroyed, because Prisma would return it to the pool as healthy. There's no `statement_timeout`, since a connection pooler may refuse it at startup.
 - 2026-11-02: The generated client lives at `app/generated/prisma` (the `prisma init` default). `postinstall` runs `prisma generate`.
 - 2026-11-02: shadcn/ui with style `base-nova`, built on `@base-ui/react` (not Radix). Components import `cn` from the `cn` npm package rather than `@/lib/utils`.
 - 2026-11-07: Passwords and PINs are hashed with `bcryptjs` (pure JS, cost 12). The 72-character password limit matches bcrypt's.

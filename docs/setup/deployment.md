@@ -6,7 +6,7 @@ ShelfWatch runs on Vercel with a PostgreSQL database. A cron on a separate serve
 
 Set these in Vercel for production. The README lists every variable.
 
-- **Required:** `DATABASE_URL`, `APP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`.
+- **Required:** `DATABASE_URL` (on Neon, the pooled URL, whose host has `-pooler`), `APP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`.
 - **For the daily text:** the Twilio variables and `CRON_SECRET`. See [sms.md](sms.md).
 - **Optional:** `OPENFDA_API_KEY` and `USDA_FDC_API_KEY`. See [api-keys.md](api-keys.md).
 
@@ -24,7 +24,7 @@ Env vars are read when the app starts, so redeploy after changing one.
    npx prisma migrate deploy
    ```
 
-   Both print the database they use. Check that it's the right one. They use `DIRECT_URL` when it's set, otherwise `DATABASE_URL`. Set `DIRECT_URL` when `DATABASE_URL` goes through a connection pooler.
+   Both print the database they use. Check that it's the right one. They use `DIRECT_URL` when it's set, otherwise `DATABASE_URL`. Set `DIRECT_URL` to the direct URL (on Neon, the host without `-pooler`) when `DATABASE_URL` goes through a connection pooler. The command warns when it's about to use Neon's pooled URL.
 3. Merge to `main` and deploy.
 
 The build runs `prisma generate` but never applies migrations. Migrations only add things (see `AGENTS.md`), so the old code keeps working while the new code goes out.
@@ -36,7 +36,18 @@ The build runs `prisma generate` but never applies migrations. Migrations only a
 - If texts or the cron changed, run the cron's `curl` by hand ([sms.md](sms.md), "The trigger"). It should print counts.
 - Look for startup warnings in the Vercel logs. The app logs one for a missing `APP_URL`, Twilio setup, `CRON_SECRET` or `USDA_FDC_API_KEY`.
 
+## When a page or form is slow
+
+Search the Vercel logs for these. They name the step, never personal data.
+
+- `[db] no connection after … ms (total, idle, waiting)`: couldn't connect to the database. With `total 10` and a high `waiting`, every connection was busy.
+- `[db] query timed out after … ms: SELECT "Session"`: the database stopped answering. Right after a quiet period, this points to a connection that died while the instance was paused.
+- `… was slow`: a database, Twilio or Resend step took over a second.
+- `[request] GET /manage/settings (render) failed`: the page that failed, as a route pattern.
+
 ## Good to know
 
+- The Vercel project needs Node.js 22 or newer (`@vercel/functions`).
+- Pages and their actions stop after 60 seconds (`maxDuration` in `app/layout.tsx`), the cron route after 300.
 - Rate limits trust the first `x-forwarded-for` entry. That's safe on Vercel, which overwrites the header. Putting another proxy in front changes that.
 - Security headers are set in `next.config.ts`. HSTS is sent only in production.

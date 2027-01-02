@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { AppMain } from "@/components/layout/app-main";
+import { SectionErrorBoundary } from "@/components/layout/section-error";
 import { EmailVerificationCard } from "@/components/manage/email-verification-card";
 import { ManageNav } from "@/components/manage/manage-nav";
 
@@ -11,9 +12,11 @@ export default function ManageTabsLayout({ children }: { children: React.ReactNo
     <>
       <ManageNav />
       <AppMain>
-        <Suspense fallback={null}>
-          <EmailVerificationCard />
-        </Suspense>
+        <SectionErrorBoundary label="The email check">
+          <Suspense fallback={null}>
+            <EmailVerificationCard />
+          </Suspense>
+        </SectionErrorBoundary>
         {children}
       </AppMain>
     </>

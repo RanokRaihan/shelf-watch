@@ -22,6 +22,7 @@ import {
   productFieldsSchema,
   type ProductFieldsValues,
 } from "@/lib/validations/scan.validation";
+import { callAction } from "@/lib/core/call-action";
 
 type ProductFormProps = {
   barcode: ParsedBarcode;
@@ -53,11 +54,13 @@ export function ProductForm({
     validators: {
       onSubmit: productFieldsSchema,
       onSubmitAsync: async ({ value }) => {
-        const result = await createProductAction({
-          ...value,
-          barcode: barcode.barcodeValue,
-          format: barcode.barcodeFormat,
-        });
+        const result = await callAction(
+          createProductAction({
+            ...value,
+            barcode: barcode.barcodeValue,
+            format: barcode.barcodeFormat,
+          }),
+        );
         if (!result.ok) return toFormErrors(result);
         onSaved(result.data);
         return undefined;

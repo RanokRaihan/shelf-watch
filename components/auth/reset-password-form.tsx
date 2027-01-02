@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FieldError, FieldGroup } from "@/components/ui/field";
 import { toFormErrors } from "@/lib/core/action-result";
+import { callAction } from "@/lib/core/call-action";
 import { newPasswordSchema } from "@/lib/validations/password-reset.validation";
 
 export function ResetPasswordForm({ token }: { token: string }) {
@@ -19,7 +20,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     validators: {
       onSubmit: newPasswordSchema,
       onSubmitAsync: async ({ value }) => {
-        const result = await resetPasswordAction({ ...value, token });
+        const result = await callAction(resetPasswordAction({ ...value, token }));
         if (result.ok) {
           toast.success(result.message);
           // Its guard sends a trusted phone on to /unlock.

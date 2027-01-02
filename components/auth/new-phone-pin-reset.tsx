@@ -8,6 +8,7 @@ import { requestPinResetOnNewPhoneAction } from "@/actions/pin-reset.action";
 import { NewPinForm, type NewPinFormValues } from "@/components/auth/new-pin-form";
 import { PinResetCode } from "@/components/auth/pin-reset-code";
 import { Card, CardContent } from "@/components/ui/card";
+import { callAction } from "@/lib/core/call-action";
 
 // Forgot PIN on a phone with no device token (docs/auth-flow.md 4.6). It shows a code for any
 // username, so nobody can use it to find out who works here.
@@ -16,7 +17,7 @@ export function NewPhonePinReset({ token }: { token: string }) {
   const [code, setCode] = useState<string | null>(null);
 
   async function onSubmit({ username, pin, confirmPin }: NewPinFormValues) {
-    const result = await requestPinResetOnNewPhoneAction({ token, username, pin, confirmPin });
+    const result = await callAction(requestPinResetOnNewPhoneAction({ token, username, pin, confirmPin }));
     if (result.ok) {
       setCode(result.data.code);
       return undefined;

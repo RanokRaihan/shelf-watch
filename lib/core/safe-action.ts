@@ -4,7 +4,9 @@ import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 
 import { fail, isActionResult, ok, type ActionResult } from "@/lib/core/action-result";
+import { isDatabaseTimeout } from "@/lib/core/db-pool";
 import { AppError, mapPrismaError } from "@/lib/core/errors";
+import { logError } from "@/lib/core/log";
 
 // No "use server" here: such a file may only export async functions. The
 // action files that call createAction have "use server".
@@ -12,6 +14,8 @@ import { AppError, mapPrismaError } from "@/lib/core/errors";
 // A handler returns plain data (wrapped in `ok`) or a ready ActionResult,
 // for example `ok(data, "Saved")` for a custom success message.
 type HandlerReturn<T> = T | ActionResult<T>;
+
+const TOO_SLOW = "This is taking longer than it should. Try again in a moment.";
 
 function handleError(err: unknown): ActionResult<never> {
   // redirect() and notFound() work by throwing; let Next handle them.
@@ -22,8 +26,11 @@ function handleError(err: unknown): ActionResult<never> {
   const prismaFailure = mapPrismaError(err);
   if (prismaFailure) return prismaFailure;
 
-  // Unexpected: log everything on the server, send nothing internal to the client.
-  console.error("[action] unexpected error", err);
+  // Already logged by the pool, with the query that was slow.
+  if (isDatabaseTimeout(err)) return fail("INTERNAL", TOO_SLOW);
+
+  // Unexpected: log it on the server, send nothing internal to the client.
+  logError("[action] unexpected error", err);
   return fail("INTERNAL", "Something went wrong. Try again.");
 }
 

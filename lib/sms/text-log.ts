@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { TextMessageKind, TextMessageStatus } from "@/app/generated/prisma/client";
+import { logError } from "@/lib/core/log";
 import { db } from "@/lib/db";
 import { sendSms } from "@/lib/sms/send-sms";
 import { monthStart } from "@/lib/sms/send-time";
@@ -82,7 +83,7 @@ export async function sendReservedText(
     });
     return result.status;
   } catch (err) {
-    console.error("[sms] text failed", err);
+    logError("[sms] text failed", err);
     await db.textMessage.update({
       where,
       data: { status: "FAILED", segments: 0, error: errorText(err) },

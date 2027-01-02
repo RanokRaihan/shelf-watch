@@ -37,6 +37,7 @@ import {
   registerSchema,
   type RegisterValues,
 } from "@/lib/validations/register.validation";
+import { callAction } from "@/lib/core/call-action";
 
 const defaultValues: RegisterValues = {
   storeName: "",
@@ -91,7 +92,7 @@ export function RegisterForm() {
       onSubmit: registerSchema,
       // Runs only after the Zod check above passes.
       onSubmitAsync: async ({ value }) => {
-        const result = await registerAction(value);
+        const result = await callAction(registerAction(value));
         if (!result.ok) return toFormErrors(result);
         toast.success(`Welcome, ${result.data.name}`, {
           description: `${result.data.storeName} is ready.`,

@@ -3,6 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { cache } from "react";
 
 import {
   ACTIVE_TOUCH_MS,
@@ -123,9 +124,9 @@ export type AuthContext = {
  * The per-request check from docs/auth-flow.md section 3. Returns the user,
  * device and session, or null if there is no valid session. Role and status
  * come from the database on every call. Doesn't touch cookies, so it works in
- * Server Components too.
+ * Server Components too. `cache` shares one read between the sections of a page render.
  */
-export async function getSession(): Promise<AuthContext | null> {
+export const getSession = cache(async (): Promise<AuthContext | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
@@ -159,7 +160,7 @@ export async function getSession(): Promise<AuthContext | null> {
   }
 
   return { user, device, session };
-}
+});
 
 /** Like `getSession`, but sends the user to `/unlock` when there is none. */
 export async function requireSession(): Promise<AuthContext> {

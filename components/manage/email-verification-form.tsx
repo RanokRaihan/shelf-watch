@@ -17,6 +17,7 @@ import {
   changeEmailSchema,
   verifyEmailSchema,
 } from "@/lib/validations/email-verification.validation";
+import { callAction } from "@/lib/core/call-action";
 
 // Field errors show in the form. Anything else toasts and refreshes, since the card may be out of date.
 function useFailure() {
@@ -37,7 +38,7 @@ function CodeForm() {
     validators: {
       onSubmit: verifyEmailSchema,
       onSubmitAsync: async ({ value }) => {
-        const result = await verifyEmailAction(value);
+        const result = await callAction(verifyEmailAction(value));
         // No result: the session ended and the action redirected.
         if (!result) return undefined;
         if (!result.ok) return onFailure(result);
@@ -114,7 +115,7 @@ function ChangeEmailForm({ email, onDone }: { email: string | null; onDone: () =
     validators: {
       onSubmit: changeEmailSchema,
       onSubmitAsync: async ({ value }) => {
-        const result = await changeEmailAction(value);
+        const result = await callAction(changeEmailAction(value));
         if (!result) return undefined;
         if (!result.ok) return onFailure(result);
         if (result.data.sent) toast.success("Code sent. Check your email.");

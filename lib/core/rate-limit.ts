@@ -1,5 +1,6 @@
 import "server-only";
 
+import { logError } from "@/lib/core/log";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/core/errors";
 
@@ -60,7 +61,7 @@ const CLEANUP_AFTER_MS = 24 * HOUR;
 function cleanUpOldWindows(now: number) {
   db.rateLimit
     .deleteMany({ where: { windowStart: { lt: new Date(now - CLEANUP_AFTER_MS) } } })
-    .catch((error) => console.error("[rate-limit] cleanup failed", error));
+    .catch((error) => logError("[rate-limit] cleanup failed", error));
 }
 
 async function countHit(key: string, windowMs: number, now = Date.now()): Promise<number> {

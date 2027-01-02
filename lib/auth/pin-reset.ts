@@ -14,6 +14,7 @@ import { hashToken, newToken } from "@/lib/auth/tokens";
 import { requireTrustedDevice, startDeviceSession } from "@/lib/auth/unlock";
 import { getClientIp } from "@/lib/core/client-ip";
 import { AppError } from "@/lib/core/errors";
+import { logError } from "@/lib/core/log";
 import { assertRateLimit, hitRateLimit, RATE_LIMITS } from "@/lib/core/rate-limit";
 import { db } from "@/lib/db";
 import {
@@ -117,7 +118,7 @@ export async function requestPinResetOnNewPhone(
         newDeviceTokenHash: hashToken(deviceToken),
       });
     } catch (error) {
-      console.error("[pin-reset] request failed", error);
+      logError("[pin-reset] request failed", error);
     }
   });
 
